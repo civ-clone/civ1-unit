@@ -523,6 +523,18 @@ describe('Trireme', (): void => {
       expect(offered).not.include(name)
     );
 
+    const [capture] = unit
+      .actions(world.get(1, 1))
+      .filter(
+        (action: Action): boolean => action.constructor.name === 'CaptureCity'
+      );
+
+    capture.perform();
+
+    expect(partnerCity.player()).equal(player);
+    expect(unit.tile()).equal(world.get(1, 1));
+    expect(peace.active()).true;
+
     cityRegistry.unregister(partnerCity);
     interactionRegistryInstance.unregister(peace);
     unitRegistry.unregister(transport as Unit, unit);
