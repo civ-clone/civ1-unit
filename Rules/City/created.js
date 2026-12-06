@@ -13,6 +13,7 @@ const BuildingIrrigation_1 = require("@civ-clone/base-unit-action-build-irrigati
 const BuildingMine_1 = require("@civ-clone/base-unit-action-build-mine/Rules/BuildingMine");
 const BuildingRailroad_1 = require("@civ-clone/base-unit-action-build-railroad/Rules/BuildingRailroad");
 const BuildingRoad_1 = require("@civ-clone/base-unit-action-build-road/Rules/BuildingRoad");
+const TileImprovementRegistry_1 = require("@civ-clone/core-tile-improvement/TileImprovementRegistry");
 const Created_1 = require("@civ-clone/core-city/Rules/Created");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const RuleIds_1 = require("../../RuleIds");
@@ -35,16 +36,21 @@ const jobs = [
     [BuildingRailroad_1.default, TileImprovements_1.Railroad],
     [BuildingRoad_1.default, TileImprovements_1.Road],
 ];
-const getRules = (cityBuildRegistry = CityBuildRegistry_1.instance, buildPreferencesRegistry = BuildPreferencesRegistry_1.instance, unitRegistry = UnitRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance) => [
+const getRules = (cityBuildRegistry = CityBuildRegistry_1.instance, buildPreferencesRegistry = BuildPreferencesRegistry_1.instance, unitRegistry = UnitRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, tileImprovementRegistry = TileImprovementRegistry_1.instance) => [
     // Settlers at work on the square a city is founded on stop what may no longer be built there, as they would have
     //  been refused it on a city's square (civ-clone/web-renderer#1135): a Fortress never, and anything a
-    //  `BuildOnCitySquare` rule refuses (Civ1's Railroad, unless a rule set supersedes that). v474.05 checks each order
-    //  every turn, so its work stops too. What may be built on a city's square is finished.
-    new Created_1.default(RuleIds_1.CITY_SQUARE_WORK_RULE, new Effect_1.default((city) => unitRegistry.getByTile(city.tile()).forEach((unit) => {
+    //  `BuildOnCitySquare` rule refuses (Civ1's Railroad, unless a rule set supersedes that). They stop too what the
+    //  square now has: civ1-city gives a new city a Road, and Irrigation where it can be irrigated, as v474.05 does
+    //  (`CITY.C` ~101). v474.05 checks each order every turn, so its work stops too. Anything else is finished. Low, after
+    //  the city's own improvements are laid.
+    new Created_1.default(RuleIds_1.CITY_SQUARE_WORK_RULE, new Priorities_1.Low(), new Effect_1.default((city) => unitRegistry.getByTile(city.tile()).forEach((unit) => {
         var _a;
         const busy = unit.busy(), [, Improvement] = (_a = jobs.find(([BusyType]) => busy instanceof BusyType)) !== null && _a !== void 0 ? _a : [];
         if (Improvement === undefined ||
             (Improvement !== TileImprovements_1.Fortress &&
+                !tileImprovementRegistry
+                    .getByTile(city.tile())
+                    .some((tileImprovement) => tileImprovement instanceof Improvement) &&
                 ruleRegistry
                     .process(BuildOnCitySquare_1.default, city.tile(), Improvement, unit.player())
                     .every((allowed) => allowed))) {

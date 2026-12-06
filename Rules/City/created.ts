@@ -36,6 +36,10 @@ import BuildingRailroad from '@civ-clone/base-unit-action-build-railroad/Rules/B
 import BuildingRoad from '@civ-clone/base-unit-action-build-road/Rules/BuildingRoad';
 import Busy from '@civ-clone/core-unit/Rules/Busy';
 import City from '@civ-clone/core-city/City';
+import {
+  TileImprovementRegistry,
+  instance as tileImprovementRegistryInstance,
+} from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import Created from '@civ-clone/core-city/Rules/Created';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -68,19 +72,24 @@ export const getRules: (
   cityBuildRegistry?: CityBuildRegistry,
   buildPreferencesRegistry?: BuildPreferencesRegistry,
   unitRegistry?: UnitRegistry,
-  ruleRegistry?: RuleRegistry
+  ruleRegistry?: RuleRegistry,
+  tileImprovementRegistry?: TileImprovementRegistry
 ) => Created[] = (
   cityBuildRegistry: CityBuildRegistry = cityBuildRegistryInstance,
   buildPreferencesRegistry: BuildPreferencesRegistry = buildPreferencesRegistryInstance,
   unitRegistry: UnitRegistry = unitRegistryInstance,
-  ruleRegistry: RuleRegistry = ruleRegistryInstance
+  ruleRegistry: RuleRegistry = ruleRegistryInstance,
+  tileImprovementRegistry: TileImprovementRegistry = tileImprovementRegistryInstance
 ): Created[] => [
   // Settlers at work on the square a city is founded on stop what may no longer be built there, as they would have
   //  been refused it on a city's square (civ-clone/web-renderer#1135): a Fortress never, and anything a
-  //  `BuildOnCitySquare` rule refuses (Civ1's Railroad, unless a rule set supersedes that). v474.05 checks each order
-  //  every turn, so its work stops too. What may be built on a city's square is finished.
+  //  `BuildOnCitySquare` rule refuses (Civ1's Railroad, unless a rule set supersedes that). They stop too what the
+  //  square now has: civ1-city gives a new city a Road, and Irrigation where it can be irrigated, as v474.05 does
+  //  (`CITY.C` ~101). v474.05 checks each order every turn, so its work stops too. Anything else is finished. Low, after
+  //  the city's own improvements are laid.
   new Created(
     CITY_SQUARE_WORK_RULE,
+    new Low(),
     new Effect((city: City): void =>
       unitRegistry.getByTile(city.tile()).forEach((unit: Unit): void => {
         const busy = unit.busy(),
@@ -93,6 +102,12 @@ export const getRules: (
         if (
           Improvement === undefined ||
           (Improvement !== Fortress &&
+            !tileImprovementRegistry
+              .getByTile(city.tile())
+              .some(
+                (tileImprovement: TileImprovement): boolean =>
+                  tileImprovement instanceof Improvement
+              ) &&
             ruleRegistry
               .process(
                 BuildOnCitySquare,

@@ -106,7 +106,8 @@ export const register = (game: Game): void => {
       game.cityBuilds,
       game.buildPreferences,
       game.units,
-      game.rules
+      game.rules,
+      game.tileImprovements
     ),
     ...canJoinCity(game.cityGrowth),
     ...canStow(),
