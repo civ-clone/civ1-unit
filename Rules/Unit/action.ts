@@ -1250,7 +1250,8 @@ export const getRules = (
       {
         name: 'disembark',
         // Not onto another player's units: v474.05 refuses a land unit on Ocean any step onto them ("*AMPHIB", before
-        //  any combat), so it can neither attack them nor land beside them (civ-clone/web-renderer#1606).
+        //  any combat), so it can neither attack them nor land beside them (civ-clone/web-renderer#1606). Nor into
+        //  another player's city: an empty one is taken (`capture-city`), not walked into.
         criteria: [
           ...disembarkCriteria,
           new Criterion((unit: Unit, to: Tile): boolean =>
@@ -1260,6 +1261,11 @@ export const getRules = (
                 (tileUnit: Unit): boolean => tileUnit.player() === unit.player()
               )
           ),
+          new Criterion((unit: Unit, to: Tile): boolean => {
+            const city = cityRegistry.getByTile(to);
+
+            return city === null || city.player() === unit.player();
+          }),
         ],
         effect: (
           unit: Unit,

@@ -12,6 +12,8 @@ import { Grassland, Ocean } from '@civ-clone/civ1-world/Terrains';
 import { Land, Water } from '@civ-clone/core-terrain/Types';
 import { Trireme, Warrior } from '../Units';
 import Action from '@civ-clone/core-unit/Action';
+import { Peace } from '@civ-clone/library-diplomacy/Declarations';
+import { instance as interactionRegistryInstance } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import City from '@civ-clone/core-city/City';
 import CityNameRegistry from '@civ-clone/core-civilization/CityNameRegistry';
 import CityRegistry from '@civ-clone/core-city/CityRegistry';
@@ -404,6 +406,81 @@ describe('Trireme', (): void => {
     ).true;
 
     unitRegistry.unregister(transport as Unit, unit, defender);
+  });
+
+  // As v474.05's "*AMPHIB": a land unit on Ocean can't step onto another player's units, at peace or not, nor walk into
+  //  another player's empty city, which it takes instead. Onto its own units and into its own city, it lands.
+  it("shouldn't let a land unit aboard step onto a partner's units, or walk into a rival's empty city, but lands among its own", async (): Promise<void> => {
+    const world = await generateIslands(ruleRegistry),
+      player = new Player(),
+      partner = new Player(),
+      transport = new Trireme(
+        null,
+        player,
+        world.get(2, 2),
+        ruleRegistry,
+        transportRegistry
+      ),
+      unit = new Warrior(null, player, world.get(1, 1), ruleRegistry),
+      peace = new Peace(player, partner, ruleRegistry);
+
+    unitRegistry.register(transport as Unit, unit);
+
+    const [embark] = unit
+      .actions(world.get(2, 2))
+      .filter((action: Action): boolean => action instanceof Embark);
+
+    embark.perform(unitRegistry);
+    unit.moves().add(unit.movement());
+
+    const offered = (): string[] =>
+      unit
+        .actions(world.get(1, 1))
+        .map((action: Action): string => action.constructor.name);
+
+    // A partner's unit: no attack, sneak or not, and no landing beside it.
+    interactionRegistryInstance.register(peace);
+
+    const partnerUnit = new Warrior(
+      null,
+      partner,
+      world.get(1, 1),
+      ruleRegistry
+    );
+
+    unitRegistry.register(partnerUnit);
+
+    ['Attack', 'SneakAttack', 'Disembark'].forEach((name: string): void =>
+      expect(offered()).not.include(name)
+    );
+
+    unitRegistry.unregister(partnerUnit);
+    interactionRegistryInstance.unregister(peace);
+
+    // A rival's empty city: taken, not walked into.
+    const rivalCity = new City(partner, world.get(1, 1), '', ruleRegistry);
+
+    cityRegistry.register(rivalCity);
+
+    expect(offered()).include('CaptureCity');
+    expect(offered()).not.include('Disembark');
+
+    cityRegistry.unregister(rivalCity);
+
+    // Its own unit, then its own city with that unit in it: it lands.
+    const ownUnit = new Warrior(null, player, world.get(1, 1), ruleRegistry),
+      ownCity = new City(player, world.get(1, 1), '', ruleRegistry);
+
+    unitRegistry.register(ownUnit);
+
+    expect(offered()).include('Disembark');
+
+    cityRegistry.register(ownCity);
+
+    expect(offered()).include('Disembark');
+
+    cityRegistry.unregister(ownCity);
+    unitRegistry.unregister(transport as Unit, unit, ownUnit);
   });
 
   it('should be possible to Attack an enemy unit', async (): Promise<void> => {
