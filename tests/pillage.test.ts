@@ -5,6 +5,7 @@ import {
   Railroad,
   Road,
 } from '@civ-clone/civ1-world/TileImprovements';
+import City from '@civ-clone/core-city/City';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Game } from '@civ-clone/core-game/Game';
 import { Grassland } from '@civ-clone/civ1-world/Terrains';
@@ -24,9 +25,11 @@ import register from '../registerRules';
 describe('pillage', (): void => {
   // Builds `Improvements` on a square in the order given, so whatever comes first is first on the tile, then has a
   //  Warrior pillage it, and returns the names of what is left.
-  const pillage = async (
-    ...Improvements: (typeof TileImprovement)[]
-  ): Promise<string[]> => {
+  // A Warrior on a square with `Improvements` built in the order given, and the actions it's offered there.
+  const setUp = async (
+    Improvements: (typeof TileImprovement)[],
+    inCity = false
+  ) => {
     const game = new Game();
 
     register(game);
@@ -46,9 +49,22 @@ describe('pillage', (): void => {
       (Improvement: typeof TileImprovement) => new Improvement(tile, game.rules)
     );
 
-    const action = warrior
-      .actions(tile)
-      .find((action: UnitAction): boolean => action instanceof Pillage);
+    if (inCity) {
+      game.cities.register(
+        new City(warrior.player(), tile, 'City', game.rules)
+      );
+    }
+
+    return { game, tile, actions: warrior.actions(tile) };
+  };
+
+  const pillage = async (
+    ...Improvements: (typeof TileImprovement)[]
+  ): Promise<string[]> => {
+    const { actions, game, tile } = await setUp(Improvements),
+      action = actions.find(
+        (action: UnitAction): boolean => action instanceof Pillage
+      );
 
     expect(action, 'Pillage is offered').instanceOf(Pillage);
 
@@ -83,5 +99,14 @@ describe('pillage', (): void => {
       'Road',
       'Railroad',
     ]);
+  });
+
+  // civ-clone/web-renderer#1113: v474.05 refuses the order on a city's square (`CONTROL.C` ~331).
+  it("isn't offered on a city's square", async (): Promise<void> => {
+    const { actions } = await setUp([Road, Irrigation, Railroad, Mine], true);
+
+    expect(
+      actions.some((action: UnitAction): boolean => action instanceof Pillage)
+    ).false;
   });
 });

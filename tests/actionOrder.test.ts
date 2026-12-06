@@ -616,7 +616,8 @@ describe('unit actions', function (): void {
     //  conversions' rules are each wrapped to say what they do (`describedRule`, civ-clone/web-renderer#620): the
     //  wrapper's one criterion asks the rule `actionRules` made, once per cell each (616 × 4 more). 142231 since
     //  Settlers can build a Fortress (civ-clone/web-renderer#388): its row's criteria are asked on every cell, and it is
-    //  offered in no cell, as no one there knows Construction.
-    expect(count).to.equal(142231);
+    //  offered in no cell, as no one there knows Construction. 142357 since pillage and sneak-pillage ask whether the
+    //  square is a city's (civ-clone/web-renderer#1113), in the cells where their earlier criteria hold.
+    expect(count).to.equal(142357);
   });
 });
