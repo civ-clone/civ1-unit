@@ -13,6 +13,17 @@ import moved from '../Rules/Unit/moved';
 import movementCost from '../Rules/Unit/movementCost';
 import validateMove from '../Rules/Unit/validateMove';
 import traits from '../Rules/Unit/traits';
+import AIClient from '@civ-clone/core-ai-client/AIClient';
+import Client from '@civ-clone/core-client/Client';
+import ClientRegistry from '@civ-clone/core-client/ClientRegistry';
+import FreeRailroadMove from '../Rules/FreeRailroadMove';
+import { RAILROAD_BY_HAND_RULE } from '../RuleIds';
+import StrategyNote from '@civ-clone/core-strategy/StrategyNote';
+import StrategyNoteRegistry from '@civ-clone/core-strategy/StrategyNoteRegistry';
+import Unit from '@civ-clone/core-unit/Unit';
+import { generateKey as buildRouteKey } from '@civ-clone/base-unit-action-build-route/BuildRoute';
+import freeRailroadMove from '../Rules/Unit/freeRailroadMove';
+import { generateKey as goToKey } from '@civ-clone/base-unit-action-goto/GoTo';
 
 describe('unit:movementCost', (): void => {
   const ruleRegistry = new RuleRegistry(),
@@ -22,7 +33,8 @@ describe('unit:movementCost', (): void => {
   ruleRegistry.register(
     // The Civ1 unit traits, which the rules below ask units about.
     ...traits(),
-    ...movementCost(tileImprovementRegistry),
+    // Its own rules, which give no `FreeRailroadMove` rule: every railroad move is free.
+    ...movementCost(tileImprovementRegistry, undefined, ruleRegistry),
     ...moved(),
     ...validateMove()
   );
@@ -129,4 +141,73 @@ describe('unit:movementCost', (): void => {
       ).to.approximately(cost, 0.0001);
     })
   );
+});
+
+// civ-clone/web-renderer#1134: v474.05 moves for nothing along a railroad only the human's units moved by hand
+//  (`CONTROL.C`, the move: `civ == civnow && U.goto_x == -1`). Anyone else pays a road move.
+describe('unit:movementCost railroad by hand', (): void => {
+  const ruleRegistry = new RuleRegistry(),
+    tileImprovementRegistry = new TileImprovementRegistry(),
+    clientRegistry = new ClientRegistry(),
+    strategyNoteRegistry = new StrategyNoteRegistry(),
+    human = new Player(ruleRegistry),
+    computer = new Player(ruleRegistry),
+    nobody = new Player(ruleRegistry);
+
+  ruleRegistry.register(
+    ...traits(),
+    ...movementCost(tileImprovementRegistry, undefined, ruleRegistry),
+    ...freeRailroadMove(clientRegistry, strategyNoteRegistry)
+  );
+
+  clientRegistry.register(new Client(human), new AIClient(computer));
+
+  const cost = async (
+    player: Player,
+    key: ((unit: Unit) => string) | null = null
+  ): Promise<number> => {
+    const world = new World(new FillGenerator(5, 5, Grassland), ruleRegistry);
+
+    await world.build();
+
+    [world.get(1, 1), world.get(2, 1)].forEach((tile: Tile): void =>
+      tileImprovementRegistry.register(
+        new Road(tile, ruleRegistry),
+        new Railroad(tile, ruleRegistry)
+      )
+    );
+
+    const unit = new Warrior(null, player, world.get(1, 1), ruleRegistry);
+
+    if (key !== null) {
+      strategyNoteRegistry.register(new StrategyNote(key(unit), []));
+    }
+
+    return new Move(
+      unit.tile(),
+      world.get(2, 1),
+      unit,
+      ruleRegistry
+    ).movementCost();
+  };
+
+  it("should cost nothing for the human's unit moved by hand", async (): Promise<void> => {
+    expect(await cost(human)).to.equal(0);
+  });
+
+  it("should cost a road move for a computer player's unit, or one no one plays", async (): Promise<void> => {
+    expect(await cost(computer)).to.approximately(1 / 3, 0.0001);
+    expect(await cost(nobody)).to.approximately(1 / 3, 0.0001);
+  });
+
+  it("should cost a road move for the human's unit on a GoTo or a road or railroad order", async (): Promise<void> => {
+    expect(await cost(human, goToKey)).to.approximately(1 / 3, 0.0001);
+    expect(await cost(human, buildRouteKey)).to.approximately(1 / 3, 0.0001);
+  });
+
+  it('should have the rule its id says', (): void => {
+    expect(ruleRegistry.get(FreeRailroadMove).map((rule) => rule.id())).to.eql([
+      RAILROAD_BY_HAND_RULE,
+    ]);
+  });
 });

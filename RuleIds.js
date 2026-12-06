@@ -2,7 +2,7 @@
 // The ids of this package's rules that another package is expected to name (civ-clone/web-renderer#954): a set that
 //  supersedes one, or a host that switches or describes it. Imported, a rename breaks the other package's build.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RAILROAD_MOVEMENT_RULE = exports.NO_RAILROAD_IN_CITIES_RULE = exports.SENATE_RULE = exports.SETTLERS_SHRINK_CITY_RULE = exports.CHIEFTAIN_SETTLERS_RULE = exports.START_AFRESH_RULE = exports.HALVE_CITIES_RULE = exports.STEAL_RULE = void 0;
+exports.RAILROAD_BY_HAND_RULE = exports.RAILROAD_MOVEMENT_RULE = exports.NO_RAILROAD_IN_CITIES_RULE = exports.SENATE_RULE = exports.SETTLERS_SHRINK_CITY_RULE = exports.CHIEFTAIN_SETTLERS_RULE = exports.START_AFRESH_RULE = exports.HALVE_CITIES_RULE = exports.STEAL_RULE = void 0;
 /** A Diplomat steals the first advance it can, walking v474.05's list of advances from a random one. */
 exports.STEAL_RULE = 'civ1-unit:unit/technology-stolen/steal';
 /** Every city near a nuclear detonation loses half its size, SDI Defense or not. */
@@ -32,4 +32,10 @@ exports.NO_RAILROAD_IN_CITIES_RULE = 'civ1-unit:tile-improvement/build-on-city-s
  * (civ-clone/web-renderer#1029). A `MovementCost` rule.
  */
 exports.RAILROAD_MOVEMENT_RULE = 'civ1-unit:unit/movement-cost/railroad';
+/**
+ * Free movement along a railroad only for the human's units moved by hand, as v474.05 gives it (`CONTROL.C`, the move:
+ * `civ == civnow && U.goto_x == -1`): a computer player's unit, or one following a GoTo or a route order, pays a road
+ * move (civ-clone/web-renderer#1134). A `FreeRailroadMove` rule.
+ */
+exports.RAILROAD_BY_HAND_RULE = 'civ1-unit:unit/free-railroad-move/human-by-hand';
 //# sourceMappingURL=RuleIds.js.map

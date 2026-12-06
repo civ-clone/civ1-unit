@@ -39,3 +39,11 @@ export const NO_RAILROAD_IN_CITIES_RULE =
  * (civ-clone/web-renderer#1029). A `MovementCost` rule.
  */
 export const RAILROAD_MOVEMENT_RULE = 'civ1-unit:unit/movement-cost/railroad';
+
+/**
+ * Free movement along a railroad only for the human's units moved by hand, as v474.05 gives it (`CONTROL.C`, the move:
+ * `civ == civnow && U.goto_x == -1`): a computer player's unit, or one following a GoTo or a route order, pays a road
+ * move (civ-clone/web-renderer#1134). A `FreeRailroadMove` rule.
+ */
+export const RAILROAD_BY_HAND_RULE =
+  'civ1-unit:unit/free-railroad-move/human-by-hand';

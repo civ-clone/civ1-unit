@@ -5,6 +5,7 @@ const Terrains_1 = require("@civ-clone/civ1-world/Terrains");
 const Types_1 = require("../../Types");
 const Actions_1 = require("../../Actions");
 const TileImprovements_1 = require("@civ-clone/civ1-world/TileImprovements");
+const RuleRegistry_1 = require("@civ-clone/core-rule/RuleRegistry");
 const RuleIds_1 = require("../../RuleIds");
 const TileImprovementRegistry_1 = require("@civ-clone/core-tile-improvement/TileImprovementRegistry");
 const TransportRegistry_1 = require("@civ-clone/core-unit-transport/TransportRegistry");
@@ -14,6 +15,7 @@ const Effect_1 = require("@civ-clone/core-rule/Effect");
 const MovementCost_1 = require("@civ-clone/core-unit/Rules/MovementCost");
 const Units_1 = require("../../Units");
 const Requirements_1 = require("@civ-clone/civ1-world/Requirements");
+const freeRailroadMove_1 = require("../../lib/freeRailroadMove");
 const terrainTable_1 = require("@civ-clone/base-terrain-properties/lib/terrainTable");
 const jobTurns_1 = require("@civ-clone/base-terrain-properties/lib/jobTurns");
 // I wonder if this would be easier to manage as a `Yield` on the `Terrain`?
@@ -233,7 +235,7 @@ const removalDescriptions = ([Action, time,]) => {
         unit: exports.terrainJobUnit,
     }));
 };
-const getRules = (tileImprovementRegistry = TileImprovementRegistry_1.instance, transportRegistry = TransportRegistry_1.instance) => [
+const getRules = (tileImprovementRegistry = TileImprovementRegistry_1.instance, transportRegistry = TransportRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance) => [
     // One rule, not one per terrain: see `terrainMovementCost`. Was
     // `civ1-unit:unit/movement-cost/move/<Terrain>`.
     new MovementCost_1.default('civ1-unit:unit/movement-cost/move', new Criterion_1.default((unit, action) => action instanceof Actions_1.Move), new Criterion_1.default((unit) => unit instanceof Types_1.Land), new Criterion_1.default((unit, action) => (0, exports.terrainMovementCost)(action.to().terrain()) !== null), new Effect_1.default((unit, action) => (0, exports.terrainMovementCost)(action.to().terrain())), 
@@ -257,8 +259,8 @@ const getRules = (tileImprovementRegistry = TileImprovementRegistry_1.instance, 
     })),
     // v474.05's railroad (`CONTROL.C`, the move): free from a square with a Railroad to one with a Road, so a train runs
     //  on into a city, which has no Railroad of its own (civ-clone/web-renderer#1029), and off the end of the line onto a
-    //  road. Leaving a city onto the railroad costs a road move. v474.05 gives this only to the human's units moving by
-    //  hand, not to the computer players' or to a goto: not followed here.
+    //  road. Leaving a city onto the railroad costs a road move. Only where no `FreeRailroadMove` rule refuses it: v474.05
+    //  gives it only to the human's units moving by hand (`RAILROAD_BY_HAND_RULE`, civ-clone/web-renderer#1134).
     new MovementCost_1.default(RuleIds_1.RAILROAD_MOVEMENT_RULE, new Criterion_1.default((unit, action) => action instanceof Actions_1.Move), new Criterion_1.default((unit) => unit instanceof Types_1.Land), 
     // A Railroad and a Road on the square left (a Railroad is built on a Road, but a save or a rule set might part them),
     //  and a Road on the square entered.
@@ -268,7 +270,7 @@ const getRules = (tileImprovementRegistry = TileImprovementRegistry_1.instance, 
             left.some((improvement) => improvement instanceof TileImprovements_1.Road));
     }), new Criterion_1.default((unit, action) => tileImprovementRegistry
         .getByTile(action.to())
-        .some((improvement) => improvement instanceof TileImprovements_1.Road)), new Effect_1.default(() => 0), 
+        .some((improvement) => improvement instanceof TileImprovements_1.Road)), new Criterion_1.default((unit, action) => (0, freeRailroadMove_1.default)(unit, action, ruleRegistry)), new Effect_1.default(() => 0), 
     // What a railroad gives, for the Civilopedia (civ-clone/web-renderer#1272): free onto a road as well, which
     //  civ1-enhanced's rule, a railroad on both squares, doesn't give (civ-clone/web-renderer#1339).
     new Description_1.default({
