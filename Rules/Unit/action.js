@@ -544,7 +544,14 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
         //  also unloads a unit that walks off a ship in a city with a `Move`.
         {
             name: 'disembark',
-            criteria: [...disembarkCriteria],
+            // Not onto another player's units: v474.05 refuses a land unit on Ocean any step onto them ("*AMPHIB", before
+            //  any combat), so it can neither attack them nor land beside them (civ-clone/web-renderer#1606).
+            criteria: [
+                ...disembarkCriteria,
+                new Criterion_1.default((unit, to) => unitRegistry
+                    .getByTile(to)
+                    .every((tileUnit) => tileUnit.player() === unit.player())),
+            ],
             effect: (unit, to, from = unit.tile()) => {
                 const transport = transportRegistry.getByUnit(unit).transport();
                 return new Actions_1.Disembark(from, to, unit, transport, ruleRegistry);

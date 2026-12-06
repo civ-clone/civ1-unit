@@ -382,12 +382,13 @@ describe('Trireme', (): void => {
     cityRegistry.register(city);
 
     const attacks = (): boolean =>
-      unit
-        .actions(world.get(1, 1))
-        .some(
-          (action: Action): boolean =>
-            action instanceof Attack || action instanceof SneakAttack
-        );
+      unit.actions(world.get(1, 1)).some(
+        (action: Action): boolean =>
+          action instanceof Attack ||
+          action instanceof SneakAttack ||
+          // Nor can it step in beside them: v474.05 refuses the step outright.
+          action instanceof Disembark
+      );
 
     expect(attacks()).false;
 
