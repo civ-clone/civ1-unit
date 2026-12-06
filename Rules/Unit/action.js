@@ -179,6 +179,9 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
     //  military units (`Fortifies`). Kept in this shape, which the equivalence test checks: in Civ1 it is every land unit
     //  but the `NonCombatant`s.
     const pillageCriteria = (0, pillage_1.pillageCriteria)({ tileImprovementRegistry }, exports.pillageable), 
+    // Never on a city's square, as v474.05 (civd `CONTROL.C` ~331, `if ((map_flags(ku, jv) & 1) || ...)
+    //  human_msg("*PILLAGE");`), where every city has a Road (civ-clone/web-renderer#1113).
+    notInCity = new Criterion_1.default((unit, to) => cityRegistry.getByTile(to) === null), 
     // This is analogous to the original Civilization unit adjacency rules.
     // You may only move your `Unit` to the `Tile` if...
     moveCriteria = (0, move_1.default)({ cityRegistry, unitRegistry }, (0, zoneOfControl_1.default)(unitRegistry, {
@@ -406,13 +409,13 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
         },
         {
             name: 'pillage',
-            criteria: [...pillageCriteria, notPillagingPartnersLand],
+            criteria: [...pillageCriteria, notInCity, notPillagingPartnersLand],
             effect: (unit, to, from = unit.tile()) => new Actions_1.Pillage(from, to, unit, ruleRegistry, tileImprovementRegistry, turn),
         },
         // Pillaging a treaty partner's land breaks the treaty (v474.05 `CheckPlayerTurn.cs` ~L642-686).
         {
             name: 'sneak-pillage',
-            criteria: [...pillageCriteria, pillagingPartnersLand],
+            criteria: [...pillageCriteria, notInCity, pillagingPartnersLand],
             effect: (unit, to, from = unit.tile()) => new Actions_1.SneakPillage(from, to, unit, partnerOf(unit, to), ruleRegistry, tileImprovementRegistry, turn),
             breaksTreaty: {
                 blocked: (unit, to, from) => new Actions_1.SneakPillage(from, to, unit, partnerOf(unit, to), ruleRegistry, tileImprovementRegistry, turn),

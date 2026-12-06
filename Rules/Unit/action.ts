@@ -447,6 +447,11 @@ export const getRules = (
       { tileImprovementRegistry },
       pillageable
     ),
+    // Never on a city's square, as v474.05 (civd `CONTROL.C` ~331, `if ((map_flags(ku, jv) & 1) || ...)
+    //  human_msg("*PILLAGE");`), where every city has a Road (civ-clone/web-renderer#1113).
+    notInCity = new Criterion(
+      (unit: Unit, to: Tile): boolean => cityRegistry.getByTile(to) === null
+    ),
     // This is analogous to the original Civilization unit adjacency rules.
     // You may only move your `Unit` to the `Tile` if...
     moveCriteria = domainMoveCriteria(
@@ -969,7 +974,7 @@ export const getRules = (
 
       {
         name: 'pillage',
-        criteria: [...pillageCriteria, notPillagingPartnersLand],
+        criteria: [...pillageCriteria, notInCity, notPillagingPartnersLand],
         effect: (unit: Unit, to: Tile, from: Tile = unit.tile()): UnitAction =>
           new Pillage(
             from,
@@ -984,7 +989,7 @@ export const getRules = (
       // Pillaging a treaty partner's land breaks the treaty (v474.05 `CheckPlayerTurn.cs` ~L642-686).
       {
         name: 'sneak-pillage',
-        criteria: [...pillageCriteria, pillagingPartnersLand],
+        criteria: [...pillageCriteria, notInCity, pillagingPartnersLand],
         effect: (unit: Unit, to: Tile, from: Tile = unit.tile()): UnitAction =>
           new SneakPillage(
             from,
