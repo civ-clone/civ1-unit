@@ -921,9 +921,19 @@ export const getRules = (
         },
       },
 
+      // From a ship, an empty city is taken whatever the treaty, with nothing asked and the treaty kept: v474.05 asks
+      //  about a treaty only for a move from land (`CONTROL.C` ~868, `gi != 10 && iw != 10`), and `capunit` checks none
+      //  (civ-clone/web-renderer#1619).
       {
         name: 'capture-city',
-        criteria: [...captureCityCriteria, ownerPeaceExpired],
+        criteria: [
+          ...captureCityCriteria,
+          new Criterion(
+            (unit: Unit, to: Tile, from: Tile = unit.tile()): boolean =>
+              ownerPeaceExpired.validate(unit, to, from) ||
+              isLandUnitAtSea(unit, from)
+          ),
+        ],
         effect: (
           unit: Unit,
           to: Tile,
@@ -943,7 +953,7 @@ export const getRules = (
 
       {
         name: 'sneak-capture-city',
-        criteria: [...captureCityCriteria, peaceWithOwner],
+        criteria: [...captureCityCriteria, peaceWithOwner, notAtSea],
         effect: (
           unit: Unit,
           to: Tile,

@@ -619,7 +619,9 @@ describe('unit actions', function (): void {
     //  offered in no cell, as no one there knows Construction. 142357 since pillage and sneak-pillage ask whether the
     //  square is a city's (civ-clone/web-renderer#1113), in the cells where their earlier criteria hold. 142587 since
     //  attack and sneak-attack ask whether a land unit is aboard at sea, and disembark whether another player's units
-    //  or city are on the square (civ-clone/web-renderer#1606).
-    expect(count).to.equal(142587);
+    //  or city are on the square (civ-clone/web-renderer#1606). 142685 since capture-city asks whether the peace has
+    //  expired through a criterion of its own, which lets a unit aboard at sea through, and sneak-capture-city whether
+    //  the unit is aboard at sea (civ-clone/web-renderer#1619).
+    expect(count).to.equal(142685);
   });
 });

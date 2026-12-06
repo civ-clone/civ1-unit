@@ -389,9 +389,16 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
                 blocked: (unit, to, from) => new Actions_1.SneakNuclearAttack(from, to, unit, nuclearTargets(unit, to).filter((player) => atPeace(unit.player(), player))[0], ruleRegistry),
             },
         },
+        // From a ship, an empty city is taken whatever the treaty, with nothing asked and the treaty kept: v474.05 asks
+        //  about a treaty only for a move from land (`CONTROL.C` ~868, `gi != 10 && iw != 10`), and `capunit` checks none
+        //  (civ-clone/web-renderer#1619).
         {
             name: 'capture-city',
-            criteria: [...captureCityCriteria, ownerPeaceExpired],
+            criteria: [
+                ...captureCityCriteria,
+                new Criterion_1.default((unit, to, from = unit.tile()) => ownerPeaceExpired.validate(unit, to, from) ||
+                    (0, sleepAboard_1.isLandUnitAtSea)(unit, from)),
+            ],
             effect: (unit, to, from = unit.tile()) => {
                 const city = cityRegistry.getByTile(to);
                 return new Actions_1.CaptureCity(from, to, unit, city, ruleRegistry);
@@ -399,7 +406,7 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
         },
         {
             name: 'sneak-capture-city',
-            criteria: [...captureCityCriteria, peaceWithOwner],
+            criteria: [...captureCityCriteria, peaceWithOwner, notAtSea],
             effect: (unit, to, from = unit.tile()) => {
                 const city = cityRegistry.getByTile(to);
                 return new Actions_1.SneakCaptureCity(from, to, unit, city, city.player(), ruleRegistry);
