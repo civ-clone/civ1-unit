@@ -23,6 +23,9 @@ const SubvertCity_1 = require("@civ-clone/base-unit-action-incite-revolt/Subvert
 const stealAdvance_1 = require("../../lib/stealAdvance");
 Object.defineProperty(exports, "stealableAdvances", { enumerable: true, get: function () { return stealAdvance_1.stealableAdvances; } });
 const RuleIds_1 = require("../../RuleIds");
+const AdvanceStolen_1 = require("@civ-clone/base-unit-action-steal-technology/AdvanceStolen");
+const Low_1 = require("@civ-clone/core-rule/Priorities/Low");
+const breakPeace_1 = require("../../lib/breakPeace");
 const TechnologyStolen_1 = require("@civ-clone/base-unit-action-steal-technology/Rules/TechnologyStolen");
 const UnitBribed_1 = require("@civ-clone/base-unit-action-bribe-unit/Rules/UnitBribed");
 const Wonder_1 = require("@civ-clone/core-wonder/Wonder");
@@ -31,7 +34,12 @@ const pay_1 = require("@civ-clone/base-unit-agent/lib/pay");
 const core_random_1 = require("@civ-clone/core-random");
 const getRules = (cityBuildRegistry = CityBuildRegistry_1.instance, cityImprovementRegistry = CityImprovementRegistry_1.instance, cityRegistry = CityRegistry_1.instance, interactionRegistry = InteractionRegistry_1.instance, playerResearchRegistry = PlayerResearchRegistry_1.instance, playerTreasuryRegistry = PlayerTreasuryRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, turn = Turn_1.instance, engine = Engine_1.instance, randomNumberGenerator = core_random_1.instance) => {
     // Pays `cost` from `unit`'s owner's gold, if it has that much (base-unit-agent's `pay`).
-    const pay = (unit, cost) => (0, pay_1.default)(unit.player(), cost, Yields_1.Gold, playerTreasuryRegistry);
+    const pay = (unit, cost) => (0, pay_1.default)(unit.player(), cost, Yields_1.Gold, playerTreasuryRegistry), 
+    // Whether an advance has been stolen from `city` since it last changed hands.
+    robbed = (city) => interactionRegistry
+        .entries()
+        .some((interaction) => interaction instanceof AdvanceStolen_1.default &&
+        interaction.city() === city);
     return [
         // A one-way record: the host has no embassy with the Diplomat's civilization unless it sends a Diplomat of its own.
         new EmbassyEstablished_1.default('civ1-unit:unit/embassy-established/register', new Effect_1.default((unit, city) => {
@@ -66,6 +74,20 @@ const getRules = (cityBuildRegistry = CityBuildRegistry_1.instance, cityImprovem
                 turn,
             });
             return true;
+        })),
+        // v474.05 tells the human "No new technology found." when its walk finds nothing, and keeps the Diplomat, with its
+        //  moves, and the city unmarked; a theft at peace still ends the peace (civd `DIPLOMAT.C` `dip_menu`, civ-clone/web-renderer#972). Last, after whichever
+        //  rule steals (this package's or `civ1-enhanced`'s): a city that is still not marked as robbed had nothing taken.
+        new TechnologyStolen_1.default(RuleIds_1.NOTHING_FOUND_RULE, new Low_1.default(), new Effect_1.default((unit, city, action) => {
+            if (robbed(city)) {
+                return false;
+            }
+            // A theft at peace ends it all the same: v474.05 declares war before it looks.
+            if (action !== undefined && (0, breakPeace_1.hasEnemy)(action)) {
+                (0, breakPeace_1.default)(unit, action, interactionRegistry, ruleRegistry);
+            }
+            engine.emit('city:no-technology-found', city, unit.player());
+            return false;
         })),
         // v474.05: a random improvement (never the Palace or a Wonder) half the time, or always if the shield box is
         //  empty; otherwise, or with nothing to destroy, the shield box is emptied.

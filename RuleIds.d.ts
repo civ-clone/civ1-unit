@@ -1,5 +1,8 @@
 /** A Diplomat steals the first advance it can, walking v474.05's list of advances from a random one. */
 export declare const STEAL_RULE = 'civ1-unit:unit/technology-stolen/steal';
+/** A Diplomat that finds nothing to steal says so: `city:no-technology-found`, with the city and the thief. */
+export declare const NOTHING_FOUND_RULE =
+  'civ1-unit:unit/technology-stolen/nothing-found';
 /** Every city near a nuclear detonation loses half its size, SDI Defense or not. */
 export declare const HALVE_CITIES_RULE =
   'civ1-unit:unit/detonated/halve-cities';
@@ -33,3 +36,13 @@ export declare const NO_RAILROAD_IN_CITIES_RULE =
  */
 export declare const RAILROAD_MOVEMENT_RULE =
   'civ1-unit:unit/movement-cost/railroad';
+/**
+ * Free movement along a railroad only for the human's units moved by hand, as v474.05 gives it (`CONTROL.C`, the move:
+ * `civ == civnow && U.goto_x == -1`): a computer player's unit, or one following a GoTo or a route order, pays a road
+ * move (civ-clone/web-renderer#1134). A `FreeRailroadMove` rule.
+ */
+export declare const RAILROAD_BY_HAND_RULE =
+  'civ1-unit:unit/free-railroad-move/human-by-hand';
+/** Settlers stop the work on a new city's square that may not be done there (civ-clone/web-renderer#1135). */
+export declare const CITY_SQUARE_WORK_RULE =
+  'civ1-unit:city/created/city-square-work';

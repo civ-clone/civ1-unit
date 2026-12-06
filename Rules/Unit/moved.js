@@ -20,9 +20,7 @@ const Sleeping_1 = require("@civ-clone/base-unit-action-sleep/Rules/Sleeping");
 const Types_1 = require("../../Types");
 const Stowed_1 = require("@civ-clone/base-unit-action-embark/Busy/Stowed");
 const sleepAboard_1 = require("../../lib/sleepAboard");
-const Declarations_1 = require("@civ-clone/library-diplomacy/Declarations");
-const Never_1 = require("@civ-clone/core-diplomacy/Expiries/Never");
-const holds_1 = require("@civ-clone/library-diplomacy/lib/holds");
+const breakPeace_1 = require("../../lib/breakPeace");
 const core_random_1 = require("@civ-clone/core-random");
 const getRules = (transportRegistry = TransportRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, randomNumberGenerator = core_random_1.instance, engine = Engine_1.instance, cityRegistry = CityRegistry_1.instance, 
 // No longer used: aircraft fuel is checked at the end of the turn (`Rules/Player/turnEnd`). Kept so the positional
@@ -129,22 +127,7 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
         })),
         new Moved_1.default('civ1-unit:unit/moved/break-peace-treaty', 
         // Any action with an enemy: a sneak attack or capture, or a Diplomat stealing or inciting at peace.
-        new Criterion_1.default((unit, action) => typeof action.enemy === 'function'), new Effect_1.default((unit, action) => {
-            const peaceTreaties = interactionRegistry
-                .getByPlayers(unit.player(), action.enemy())
-                .filter((interaction) => interaction instanceof Declarations_1.Peace && interaction.active());
-            peaceTreaties.forEach((peaceTreaty) => peaceTreaty.expire(unit.player()));
-            // The victim of an attack in peacetime holds a grudge (v474.05's Vendetta flag, OpenCivOne `Segment_29f3.cs`
-            //  ~L886-894, `Overlay_22.cs` ~L517). Walking onto or pillaging its land only ends the treaty (`CheckPlayerTurn.cs`
-            //  ~L673 and ~L1687 clear Peace and nothing else, #287).
-            const enemy = action.enemy();
-            if (peaceTreaties.length > 0 &&
-                !(action instanceof Actions_1.SneakMove) &&
-                !(action instanceof Actions_1.SneakPillage) &&
-                !(0, holds_1.hasVendetta)(enemy, unit.player(), interactionRegistry)) {
-                interactionRegistry.register(new Declarations_1.Vendetta(enemy, unit.player(), new Never_1.default(), ruleRegistry));
-            }
-        })),
+        new Criterion_1.default((unit, action) => (0, breakPeace_1.hasEnemy)(action)), new Effect_1.default((unit, action) => (0, breakPeace_1.default)(unit, action, interactionRegistry, ruleRegistry))),
     ];
 };
 exports.getRules = getRules;

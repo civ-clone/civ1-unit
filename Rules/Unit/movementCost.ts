@@ -37,6 +37,10 @@ import {
   Railroad,
   Road,
 } from '@civ-clone/civ1-world/TileImprovements';
+import {
+  RuleRegistry,
+  instance as ruleRegistryInstance,
+} from '@civ-clone/core-rule/RuleRegistry';
 import { RAILROAD_MOVEMENT_RULE } from '../../RuleIds';
 import {
   TileImprovementRegistry,
@@ -59,6 +63,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 import UnitAction from '@civ-clone/core-unit/Action';
 import { Settlers } from '../../Units';
 import availableRequirements from '@civ-clone/civ1-world/Requirements';
+import freeRailroadMove from '../../lib/freeRailroadMove';
 import { cachedTerrainLookup } from '@civ-clone/base-terrain-properties/lib/terrainTable';
 import {
   TerrainJob as BaseTerrainJob,
@@ -350,10 +355,12 @@ const removalDescriptions = ([
 
 export const getRules: (
   tileImprovementRegistry?: TileImprovementRegistry,
-  transportRegistry?: TransportRegistry
+  transportRegistry?: TransportRegistry,
+  ruleRegistry?: RuleRegistry
 ) => MovementCost[] = (
   tileImprovementRegistry: TileImprovementRegistry = tileImprovementRegistryInstance,
-  transportRegistry: TransportRegistry = transportRegistryInstance
+  transportRegistry: TransportRegistry = transportRegistryInstance,
+  ruleRegistry: RuleRegistry = ruleRegistryInstance
 ) => [
   // One rule, not one per terrain: see `terrainMovementCost`. Was
   // `civ1-unit:unit/movement-cost/move/<Terrain>`.
@@ -418,8 +425,8 @@ export const getRules: (
 
   // v474.05's railroad (`CONTROL.C`, the move): free from a square with a Railroad to one with a Road, so a train runs
   //  on into a city, which has no Railroad of its own (civ-clone/web-renderer#1029), and off the end of the line onto a
-  //  road. Leaving a city onto the railroad costs a road move. v474.05 gives this only to the human's units moving by
-  //  hand, not to the computer players' or to a goto: not followed here.
+  //  road. Leaving a city onto the railroad costs a road move. Only where no `FreeRailroadMove` rule refuses it: v474.05
+  //  gives it only to the human's units moving by hand (`RAILROAD_BY_HAND_RULE`, civ-clone/web-renderer#1134).
   new MovementCost(
     RAILROAD_MOVEMENT_RULE,
     new Criterion((unit: Unit, action: UnitAction) => action instanceof Move),
@@ -445,6 +452,9 @@ export const getRules: (
         .some(
           (improvement: TileImprovement): boolean => improvement instanceof Road
         )
+    ),
+    new Criterion((unit: Unit, action: Action): boolean =>
+      freeRailroadMove(unit, action, ruleRegistry)
     ),
     new Effect((): number => 0),
     // What a railroad gives, for the Civilopedia (civ-clone/web-renderer#1272): free onto a road as well, which

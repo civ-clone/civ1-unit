@@ -10,7 +10,7 @@ import {
 } from '../Actions';
 import { Grassland, Ocean } from '@civ-clone/civ1-world/Terrains';
 import { Land, Water } from '@civ-clone/core-terrain/Types';
-import { Trireme, Warrior } from '../Units';
+import { Caravan, Diplomat, Trireme, Warrior } from '../Units';
 import Action from '@civ-clone/core-unit/Action';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
 import { instance as interactionRegistryInstance } from '@civ-clone/core-diplomacy/InteractionRegistry';
@@ -481,6 +481,137 @@ describe('Trireme', (): void => {
 
     cityRegistry.unregister(ownCity);
     unitRegistry.unregister(transport as Unit, unit, ownUnit);
+  });
+
+  // civ-clone/web-renderer#1619: v474.05 asks about a treaty only for a move from land (`CONTROL.C` ~868), and its
+  //  capture (`capunit`) checks none, so a partner's empty city is taken from a ship with the treaty kept.
+  it("should take a partner's empty city from a ship without breaking the treaty", async (): Promise<void> => {
+    const world = await generateIslands(ruleRegistry),
+      player = new Player(),
+      partner = new Player(),
+      transport = new Trireme(
+        null,
+        player,
+        world.get(2, 2),
+        ruleRegistry,
+        transportRegistry
+      ),
+      unit = new Warrior(null, player, world.get(1, 1), ruleRegistry),
+      peace = new Peace(player, partner, ruleRegistry);
+
+    unitRegistry.register(transport as Unit, unit);
+
+    const [embark] = unit
+      .actions(world.get(2, 2))
+      .filter((action: Action): boolean => action instanceof Embark);
+
+    embark.perform(unitRegistry);
+    unit.moves().add(unit.movement());
+
+    interactionRegistryInstance.register(peace);
+
+    const partnerCity = new City(partner, world.get(1, 1), '', ruleRegistry);
+
+    cityRegistry.register(partnerCity);
+
+    const offered = unit
+      .actions(world.get(1, 1))
+      .map((action: Action): string => action.constructor.name);
+
+    expect(offered).include('CaptureCity');
+    ['SneakCaptureCity', 'Disembark'].forEach((name: string): void =>
+      expect(offered).not.include(name)
+    );
+
+    const [capture] = unit
+      .actions(world.get(1, 1))
+      .filter(
+        (action: Action): boolean => action.constructor.name === 'CaptureCity'
+      );
+
+    capture.perform();
+
+    expect(partnerCity.player()).equal(player);
+    expect(unit.tile()).equal(world.get(1, 1));
+    expect(peace.active()).true;
+
+    cityRegistry.unregister(partnerCity);
+    interactionRegistryInstance.unregister(peace);
+    unitRegistry.unregister(transport as Unit, unit);
+  });
+
+  // civ-clone/web-renderer#1618: v474.05 stops a Diplomat or a Caravan aboard before its menu at another player's city
+  //  (`CONTROL.C` ~681, `townbuf[uk].owner != civ && iw == 10`), so none of their actions is offered from a ship.
+  it("shouldn't let a Diplomat or a Caravan aboard act on another player's city", async (): Promise<void> => {
+    const world = await generateIslands(ruleRegistry),
+      player = new Player(),
+      rival = new Player(),
+      home = new City(player, world.get(6, 6), '', ruleRegistry),
+      transport = new Trireme(
+        null,
+        player,
+        world.get(2, 2),
+        ruleRegistry,
+        transportRegistry
+      ),
+      diplomat = new Diplomat(home, player, world.get(1, 1), ruleRegistry),
+      caravan = new Caravan(home, player, world.get(1, 1), ruleRegistry);
+
+    cityRegistry.register(home);
+    unitRegistry.register(transport as Unit, diplomat, caravan);
+
+    [diplomat, caravan].forEach((unit: Unit): void => {
+      const [embark] = unit
+        .actions(world.get(2, 2))
+        .filter((action: Action): boolean => action instanceof Embark);
+
+      embark.perform(unitRegistry);
+      unit.moves().add(unit.movement());
+    });
+
+    const rivalCity = new City(rival, world.get(1, 1), '', ruleRegistry);
+
+    cityRegistry.register(rivalCity);
+
+    [diplomat, caravan].forEach((unit: Unit): void => {
+      expect(transportRegistry.getByUnit(unit).transport()).equal(transport);
+
+      const offered = unit
+        .actions(world.get(1, 1))
+        .map((action: Action): string => action.constructor.name);
+
+      [
+        'StealTechnology',
+        'SneakStealTechnology',
+        'EstablishEmbassy',
+        'InvestigateCity',
+        'IndustrialSabotage',
+        'InciteRevolt',
+        'SneakInciteRevolt',
+        'SubvertCity',
+        'MeetWithLeader',
+        'EstablishTradeRoute',
+        'CaptureCity',
+        'Disembark',
+      ].forEach((name: string): void => expect(offered).not.include(name));
+    });
+
+    // Into its own city, the Diplomat lands. (The Caravan would be asked about a route to it, which needs the city's
+    //  build.)
+    cityRegistry.unregister(rivalCity);
+
+    const ownCity = new City(player, world.get(1, 1), '', ruleRegistry);
+
+    cityRegistry.register(ownCity);
+
+    expect(
+      diplomat
+        .actions(world.get(1, 1))
+        .map((action: Action): string => action.constructor.name)
+    ).include('Disembark');
+
+    cityRegistry.unregister(home, ownCity);
+    unitRegistry.unregister(transport as Unit, diplomat, caravan);
   });
 
   it('should be possible to Attack an enemy unit', async (): Promise<void> => {
