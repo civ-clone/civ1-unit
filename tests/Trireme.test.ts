@@ -1,3 +1,4 @@
+import Stowed from '@civ-clone/base-unit-action-embark/Busy/Stowed';
 import {
   Attack,
   CaptureCity,
@@ -278,6 +279,46 @@ describe('Trireme', (): void => {
     unit.action(disembark);
 
     expect(unit.tile()).to.equal(world.get(6, 6));
+
+    unitRegistry.unregister(transport as Unit, unit);
+  });
+
+  // civ-clone/web-renderer#1109: a unit asleep aboard (`Stowed`) that disembarks is woken, as one that walks off a
+  //  ship is (`moved/take-off`), so it asks for orders ashore.
+  it('should wake a unit asleep aboard when it disembarks', async (): Promise<void> => {
+    const world = await generateIslands(ruleRegistry),
+      player = new Player(),
+      transport = new Trireme(
+        null,
+        player,
+        world.get(2, 2),
+        ruleRegistry,
+        transportRegistry
+      ),
+      unit = new Warrior(null, player, world.get(1, 1), ruleRegistry);
+
+    unitRegistry.register(transport as Unit, unit);
+
+    const [embark] = unit
+      .actions(world.get(2, 2))
+      .filter((action: Action): boolean => action instanceof Embark);
+
+    embark.perform(unitRegistry);
+    // Boarding puts it to sleep aboard.
+    expect(unit.busy()).instanceof(Stowed);
+    unit.moves().add(unit.movement());
+
+    const [disembark] = unit
+      .actions(world.get(1, 1))
+      .filter((action: Action): boolean => action instanceof Disembark);
+
+    expect(disembark).to.instanceof(Disembark);
+
+    unit.action(disembark);
+
+    expect(unit.tile()).to.equal(world.get(1, 1));
+    expect(unit.busy()).not.instanceof(Stowed);
+    expect(transportRegistry.hasUnit(unit)).false;
 
     unitRegistry.unregister(transport as Unit, unit);
   });
