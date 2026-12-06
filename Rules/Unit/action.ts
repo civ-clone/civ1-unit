@@ -822,14 +822,15 @@ export const getRules = (
 
       {
         name: 'attack',
-        criteria: [...attackCriteria, allPeaceExpired],
+        // A land unit aboard a ship doesn't attack (v474.05 `CONTROL.C`, "*AMPHIB": civ-clone/web-renderer#1606).
+        criteria: [...attackCriteria, notAtSea, allPeaceExpired],
         effect: (unit: Unit, to: Tile, from: Tile = unit.tile()): UnitAction =>
           new Attack(from, to, unit, ruleRegistry, unitRegistry),
       },
 
       {
         name: 'sneak-attack',
-        criteria: [...attackCriteria, allAtPeace],
+        criteria: [...attackCriteria, notAtSea, allAtPeace],
         effect: (
           unit: Unit,
           to: Tile,
@@ -1248,7 +1249,24 @@ export const getRules = (
       //  also unloads a unit that walks off a ship in a city with a `Move`.
       {
         name: 'disembark',
-        criteria: [...disembarkCriteria],
+        // Not onto another player's units: v474.05 refuses a land unit on Ocean any step onto them ("*AMPHIB", before
+        //  any combat), so it can neither attack them nor land beside them (civ-clone/web-renderer#1606). Nor into
+        //  another player's city: an empty one is taken (`capture-city`), not walked into.
+        criteria: [
+          ...disembarkCriteria,
+          new Criterion((unit: Unit, to: Tile): boolean =>
+            unitRegistry
+              .getByTile(to)
+              .every(
+                (tileUnit: Unit): boolean => tileUnit.player() === unit.player()
+              )
+          ),
+          new Criterion((unit: Unit, to: Tile): boolean => {
+            const city = cityRegistry.getByTile(to);
+
+            return city === null || city.player() === unit.player();
+          }),
+        ],
         effect: (
           unit: Unit,
           to: Tile,
