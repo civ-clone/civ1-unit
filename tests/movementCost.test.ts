@@ -162,9 +162,12 @@ describe('unit:movementCost railroad by hand', (): void => {
 
   clientRegistry.register(new Client(human), new AIClient(computer));
 
+  // The cost of `player`'s Warrior stepping from (1, 1) to (2, 1), both with a railroad, with an order noted under
+  //  `key` whose path goes next to (2, 1), or to (1, 2) when `stale` (the note of an order already called off).
   const cost = async (
     player: Player,
-    key: ((unit: Unit) => string) | null = null
+    key: ((unit: Unit) => string) | null = null,
+    stale = false
   ): Promise<number> => {
     const world = new World(new FillGenerator(5, 5, Grassland), ruleRegistry);
 
@@ -180,7 +183,11 @@ describe('unit:movementCost railroad by hand', (): void => {
     const unit = new Warrior(null, player, world.get(1, 1), ruleRegistry);
 
     if (key !== null) {
-      strategyNoteRegistry.register(new StrategyNote(key(unit), []));
+      const path = [stale ? world.get(1, 2) : world.get(2, 1), world.get(3, 1)];
+
+      strategyNoteRegistry.register(
+        new StrategyNote(key(unit), key === goToKey ? path : { path })
+      );
     }
 
     return new Move(
@@ -203,6 +210,11 @@ describe('unit:movementCost railroad by hand', (): void => {
   it("should cost a road move for the human's unit on a GoTo or a road or railroad order", async (): Promise<void> => {
     expect(await cost(human, goToKey)).to.approximately(1 / 3, 0.0001);
     expect(await cost(human, buildRouteKey)).to.approximately(1 / 3, 0.0001);
+  });
+
+  it('should cost nothing for a step by hand away from an order called off', async (): Promise<void> => {
+    expect(await cost(human, goToKey, true)).to.equal(0);
+    expect(await cost(human, buildRouteKey, true)).to.equal(0);
   });
 
   it('should have the rule its id says', (): void => {

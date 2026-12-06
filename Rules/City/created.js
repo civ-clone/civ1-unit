@@ -15,6 +15,8 @@ const BuildingRailroad_1 = require("@civ-clone/base-unit-action-build-railroad/R
 const BuildingRoad_1 = require("@civ-clone/base-unit-action-build-road/Rules/BuildingRoad");
 const Created_1 = require("@civ-clone/core-city/Rules/Created");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
+const RuleIds_1 = require("../../RuleIds");
+Object.defineProperty(exports, "CITY_SQUARE_WORK_RULE", { enumerable: true, get: function () { return RuleIds_1.CITY_SQUARE_WORK_RULE; } });
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Priorities_1 = require("@civ-clone/core-rule/Priorities");
 // What a new city builds first for a player who asks it to build a defender, best first (civ-clone/web-renderer#691).
@@ -25,7 +27,6 @@ exports.defenders = [
     Units_1.Spearman,
     Units_1.Warrior,
 ];
-exports.CITY_SQUARE_WORK_RULE = 'civ1-unit:city/created/city-square-work';
 // The improvement each terrain job builds, by the `Busy` rule its Settlers are given.
 const jobs = [
     [BuildingFortress_1.default, TileImprovements_1.Fortress],
@@ -39,7 +40,7 @@ const getRules = (cityBuildRegistry = CityBuildRegistry_1.instance, buildPrefere
     //  been refused it on a city's square (civ-clone/web-renderer#1135): a Fortress never, and anything a
     //  `BuildOnCitySquare` rule refuses (Civ1's Railroad, unless a rule set supersedes that). v474.05 checks each order
     //  every turn, so its work stops too. What may be built on a city's square is finished.
-    new Created_1.default(exports.CITY_SQUARE_WORK_RULE, new Effect_1.default((city) => unitRegistry.getByTile(city.tile()).forEach((unit) => {
+    new Created_1.default(RuleIds_1.CITY_SQUARE_WORK_RULE, new Effect_1.default((city) => unitRegistry.getByTile(city.tile()).forEach((unit) => {
         var _a;
         const busy = unit.busy(), [, Improvement] = (_a = jobs.find(([BusyType]) => busy instanceof BusyType)) !== null && _a !== void 0 ? _a : [];
         if (Improvement === undefined ||

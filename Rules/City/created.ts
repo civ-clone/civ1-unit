@@ -39,6 +39,7 @@ import City from '@civ-clone/core-city/City';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import Created from '@civ-clone/core-city/Rules/Created';
 import Criterion from '@civ-clone/core-rule/Criterion';
+import { CITY_SQUARE_WORK_RULE } from '../../RuleIds';
 import Effect from '@civ-clone/core-rule/Effect';
 import { Low } from '@civ-clone/core-rule/Priorities';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -52,7 +53,7 @@ export const defenders: (typeof Unit)[] = [
   Warrior,
 ];
 
-export const CITY_SQUARE_WORK_RULE = 'civ1-unit:city/created/city-square-work';
+export { CITY_SQUARE_WORK_RULE };
 
 // The improvement each terrain job builds, by the `Busy` rule its Settlers are given.
 const jobs: [typeof Busy, typeof TileImprovement][] = [

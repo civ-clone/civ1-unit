@@ -40,3 +40,6 @@ export declare const RAILROAD_MOVEMENT_RULE =
  */
 export declare const RAILROAD_BY_HAND_RULE =
   'civ1-unit:unit/free-railroad-move/human-by-hand';
+/** Settlers stop the work on a new city's square that may not be done there (civ-clone/web-renderer#1135). */
+export declare const CITY_SQUARE_WORK_RULE =
+  'civ1-unit:city/created/city-square-work';

@@ -20,6 +20,7 @@
     "@civ-clone/base-science-advance-bridgebuilding": "^0.1.0",
     "@civ-clone/civ1-city": "github:civ-clone/civ1-city",
     "@civ-clone/civ1-world": "github:civ-clone/civ1-world",
+    "@civ-clone/core-ai-client": "^0.1.3",
     "@civ-clone/core-player-world": "^0.1.0",
     "@civ-clone/simple-world-generator": "github:civ-clone/simple-world-generator",
     "@civ-clone/simple-world-path": "github:civ-clone/simple-world-path",
