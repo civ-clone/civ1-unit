@@ -5,14 +5,7 @@ import {
   CityRegistry,
   instance as cityRegistryInstance,
 } from '@civ-clone/core-city/CityRegistry';
-import {
-  Attack,
-  Disembark,
-  Move,
-  SneakAttack,
-  SneakMove,
-  SneakPillage,
-} from '../../Actions';
+import { Attack, Disembark, Move, SneakAttack } from '../../Actions';
 import {
   Engine,
   instance as engineInstance,
@@ -50,10 +43,8 @@ import { Air, Land, NavalTransport } from '../../Types';
 import { isA } from '@civ-clone/core-unit/traits';
 import Stowed from '@civ-clone/base-unit-action-embark/Busy/Stowed';
 import { isLandUnitAtSea, restow } from '../../lib/sleepAboard';
+import breakPeace, { hasEnemy } from '../../lib/breakPeace';
 import Unit from '@civ-clone/core-unit/Unit';
-import { Peace, Vendetta } from '@civ-clone/library-diplomacy/Declarations';
-import Never from '@civ-clone/core-diplomacy/Expiries/Never';
-import { hasVendetta } from '@civ-clone/library-diplomacy/lib/holds';
 import { instance as rngInstance } from '@civ-clone/core-random';
 
 export const getRules = (
@@ -273,41 +264,10 @@ export const getRules = (
     new Moved(
       'civ1-unit:unit/moved/break-peace-treaty',
       // Any action with an enemy: a sneak attack or capture, or a Diplomat stealing or inciting at peace.
-      new Criterion(
-        (unit: Unit, action: Action) =>
-          typeof (action as unknown as { enemy?: unknown }).enemy === 'function'
-      ),
-      new Effect((unit: Unit, action: Action) => {
-        const peaceTreaties = interactionRegistry
-          .getByPlayers(
-            unit.player(),
-            (action as unknown as { enemy(): Player }).enemy()
-          )
-          .filter(
-            (interaction): interaction is Peace =>
-              interaction instanceof Peace && interaction.active()
-          );
-
-        peaceTreaties.forEach((peaceTreaty) =>
-          peaceTreaty.expire(unit.player())
-        );
-
-        // The victim of an attack in peacetime holds a grudge (v474.05's Vendetta flag, OpenCivOne `Segment_29f3.cs`
-        //  ~L886-894, `Overlay_22.cs` ~L517). Walking onto or pillaging its land only ends the treaty (`CheckPlayerTurn.cs`
-        //  ~L673 and ~L1687 clear Peace and nothing else, #287).
-        const enemy = (action as unknown as { enemy(): Player }).enemy();
-
-        if (
-          peaceTreaties.length > 0 &&
-          !(action instanceof SneakMove) &&
-          !(action instanceof SneakPillage) &&
-          !hasVendetta(enemy, unit.player(), interactionRegistry)
-        ) {
-          interactionRegistry.register(
-            new Vendetta(enemy, unit.player(), new Never(), ruleRegistry)
-          );
-        }
-      })
+      new Criterion((unit: Unit, action: Action) => hasEnemy(action)),
+      new Effect((unit: Unit, action: Action) =>
+        breakPeace(unit, action, interactionRegistry, ruleRegistry)
+      )
     ),
   ];
 };

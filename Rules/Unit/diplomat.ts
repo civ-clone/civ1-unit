@@ -54,8 +54,10 @@ import stealAdvance, {
   stealableAdvances,
 } from '../../lib/stealAdvance';
 import { NOTHING_FOUND_RULE, STEAL_RULE } from '../../RuleIds';
+import Action from '@civ-clone/core-unit/Action';
 import AdvanceStolen from '@civ-clone/base-unit-action-steal-technology/AdvanceStolen';
 import Low from '@civ-clone/core-rule/Priorities/Low';
+import breakPeace, { hasEnemy } from '../../lib/breakPeace';
 import TechnologyStolen from '@civ-clone/base-unit-action-steal-technology/Rules/TechnologyStolen';
 import Unit from '@civ-clone/core-unit/Unit';
 import UnitBribed from '@civ-clone/base-unit-action-bribe-unit/Rules/UnitBribed';
@@ -168,15 +170,22 @@ export const getRules = (
     ),
 
     // v474.05 tells the human "No new technology found." when its walk finds nothing, and keeps the Diplomat, with its
-    //  moves, and the city unmarked (civd `DIPLOMAT.C` `dip_menu`, civ-clone/web-renderer#972). Last, after whichever
+    //  moves, and the city unmarked; a theft at peace still ends the peace (civd `DIPLOMAT.C` `dip_menu`, civ-clone/web-renderer#972). Last, after whichever
     //  rule steals (this package's or `civ1-enhanced`'s): a city that is still not marked as robbed had nothing taken.
     new TechnologyStolen(
       NOTHING_FOUND_RULE,
       new Low(),
-      new Effect((unit: Unit, city: City): boolean => {
-        if (!robbed(city)) {
-          engine.emit('city:no-technology-found', city, unit.player());
+      new Effect((unit: Unit, city: City, action?: Action): boolean => {
+        if (robbed(city)) {
+          return false;
         }
+
+        // A theft at peace ends it all the same: v474.05 declares war before it looks.
+        if (action !== undefined && hasEnemy(action)) {
+          breakPeace(unit, action, interactionRegistry, ruleRegistry);
+        }
+
+        engine.emit('city:no-technology-found', city, unit.player());
 
         return false;
       })

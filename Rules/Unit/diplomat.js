@@ -25,6 +25,7 @@ Object.defineProperty(exports, "stealableAdvances", { enumerable: true, get: fun
 const RuleIds_1 = require("../../RuleIds");
 const AdvanceStolen_1 = require("@civ-clone/base-unit-action-steal-technology/AdvanceStolen");
 const Low_1 = require("@civ-clone/core-rule/Priorities/Low");
+const breakPeace_1 = require("../../lib/breakPeace");
 const TechnologyStolen_1 = require("@civ-clone/base-unit-action-steal-technology/Rules/TechnologyStolen");
 const UnitBribed_1 = require("@civ-clone/base-unit-action-bribe-unit/Rules/UnitBribed");
 const Wonder_1 = require("@civ-clone/core-wonder/Wonder");
@@ -75,12 +76,17 @@ const getRules = (cityBuildRegistry = CityBuildRegistry_1.instance, cityImprovem
             return true;
         })),
         // v474.05 tells the human "No new technology found." when its walk finds nothing, and keeps the Diplomat, with its
-        //  moves, and the city unmarked (civd `DIPLOMAT.C` `dip_menu`, civ-clone/web-renderer#972). Last, after whichever
+        //  moves, and the city unmarked; a theft at peace still ends the peace (civd `DIPLOMAT.C` `dip_menu`, civ-clone/web-renderer#972). Last, after whichever
         //  rule steals (this package's or `civ1-enhanced`'s): a city that is still not marked as robbed had nothing taken.
-        new TechnologyStolen_1.default(RuleIds_1.NOTHING_FOUND_RULE, new Low_1.default(), new Effect_1.default((unit, city) => {
-            if (!robbed(city)) {
-                engine.emit('city:no-technology-found', city, unit.player());
+        new TechnologyStolen_1.default(RuleIds_1.NOTHING_FOUND_RULE, new Low_1.default(), new Effect_1.default((unit, city, action) => {
+            if (robbed(city)) {
+                return false;
             }
+            // A theft at peace ends it all the same: v474.05 declares war before it looks.
+            if (action !== undefined && (0, breakPeace_1.hasEnemy)(action)) {
+                (0, breakPeace_1.default)(unit, action, interactionRegistry, ruleRegistry);
+            }
+            engine.emit('city:no-technology-found', city, unit.player());
             return false;
         })),
         // v474.05: a random improvement (never the Palace or a Wonder) half the time, or always if the shield box is

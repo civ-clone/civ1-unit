@@ -537,6 +537,32 @@ describe('Diplomats', (): void => {
           )
       ).to.false;
     });
+
+    // civ-clone/web-renderer#972: v474.05 declares war before it looks (civd `DIPLOMAT.C` `dip_menu`).
+    it('should end the peace when stealing at peace finds nothing, keeping the Diplomat', (): void => {
+      const player = addPlayer(0, Alphabet),
+        rival = addPlayer(0, Alphabet),
+        city = addCity(rival, world.get(5, 5)),
+        diplomatUnit = addUnit(Diplomat, player, world.get(4, 5));
+
+      makePeace(player, rival);
+      random.push(0.5);
+
+      find(diplomatUnit, city.tile(), SneakStealTechnology).perform();
+
+      expect(diplomatUnit.destroyed()).to.false;
+      expect(
+        events.find(([event]) => event === 'city:no-technology-found')
+      ).to.deep.equal(['city:no-technology-found', city, player]);
+      expect(
+        interactionRegistry
+          .getByPlayers(player, rival)
+          .some(
+            (interaction) =>
+              interaction instanceof Peace && interaction.active()
+          )
+      ).to.false;
+    });
   });
 
   describe('sabotage', (): void => {
