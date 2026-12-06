@@ -102,7 +102,12 @@ export const register = (game: Game): void => {
       game.engine
     ),
     ...hold(game.cityGrowth, game.difficulty, game.rules),
-    ...cityCreated(game.cityBuilds, game.buildPreferences),
+    ...cityCreated(
+      game.cityBuilds,
+      game.buildPreferences,
+      game.units,
+      game.rules
+    ),
     ...canJoinCity(game.cityGrowth),
     ...canStow(),
     ...cityCaptured(game.cities, game.units, game.cityGrowth),
