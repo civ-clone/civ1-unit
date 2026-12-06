@@ -348,12 +348,13 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
         },
         {
             name: 'attack',
-            criteria: [...attackCriteria, allPeaceExpired],
+            // A land unit aboard a ship doesn't attack (v474.05 `CONTROL.C`, "*AMPHIB": civ-clone/web-renderer#1606).
+            criteria: [...attackCriteria, notAtSea, allPeaceExpired],
             effect: (unit, to, from = unit.tile()) => new Actions_1.Attack(from, to, unit, ruleRegistry, unitRegistry),
         },
         {
             name: 'sneak-attack',
-            criteria: [...attackCriteria, allAtPeace],
+            criteria: [...attackCriteria, notAtSea, allAtPeace],
             effect: (unit, to, from = unit.tile()) => {
                 const enemies = Array.from(new Set(unitRegistry
                     .getByTile(to)

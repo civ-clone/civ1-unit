@@ -5,6 +5,7 @@ import {
   Disembark,
   Embark,
   Move,
+  SneakAttack,
   Unload,
 } from '../Actions';
 import { Grassland, Ocean } from '@civ-clone/civ1-world/Terrains';
@@ -349,6 +350,59 @@ describe('Trireme', (): void => {
 
     cityRegistry.unregister(city);
     unitRegistry.unregister(transport as Unit, unit);
+  });
+
+  it("shouldn't let a land unit aboard attack, as v474.05 doesn't (*AMPHIB)", async (): Promise<void> => {
+    const world = await generateIslands(ruleRegistry),
+      player = new Player(),
+      enemy = new Player(),
+      transport = new Trireme(
+        null,
+        player,
+        world.get(2, 2),
+        ruleRegistry,
+        transportRegistry
+      ),
+      unit = new Warrior(null, player, world.get(1, 1), ruleRegistry);
+
+    unitRegistry.register(transport as Unit, unit);
+
+    const [embark] = unit
+      .actions(world.get(2, 2))
+      .filter((action: Action): boolean => action instanceof Embark);
+
+    embark.perform(unitRegistry);
+    unit.moves().add(unit.movement());
+
+    // A defended city, then a unit in the open, on the island it sailed from.
+    const city = new City(enemy, world.get(1, 1), '', ruleRegistry),
+      defender = new Warrior(null, enemy, world.get(1, 1), ruleRegistry);
+
+    unitRegistry.register(defender);
+    cityRegistry.register(city);
+
+    const attacks = (): boolean =>
+      unit
+        .actions(world.get(1, 1))
+        .some(
+          (action: Action): boolean =>
+            action instanceof Attack || action instanceof SneakAttack
+        );
+
+    expect(attacks()).false;
+
+    cityRegistry.unregister(city);
+
+    expect(attacks()).false;
+
+    // The ship itself still can.
+    expect(
+      transport
+        .actions(world.get(1, 1))
+        .some((action: Action): boolean => action instanceof Attack)
+    ).true;
+
+    unitRegistry.unregister(transport as Unit, unit, defender);
   });
 
   it('should be possible to Attack an enemy unit', async (): Promise<void> => {

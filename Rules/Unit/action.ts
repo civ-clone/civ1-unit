@@ -822,14 +822,15 @@ export const getRules = (
 
       {
         name: 'attack',
-        criteria: [...attackCriteria, allPeaceExpired],
+        // A land unit aboard a ship doesn't attack (v474.05 `CONTROL.C`, "*AMPHIB": civ-clone/web-renderer#1606).
+        criteria: [...attackCriteria, notAtSea, allPeaceExpired],
         effect: (unit: Unit, to: Tile, from: Tile = unit.tile()): UnitAction =>
           new Attack(from, to, unit, ruleRegistry, unitRegistry),
       },
 
       {
         name: 'sneak-attack',
-        criteria: [...attackCriteria, allAtPeace],
+        criteria: [...attackCriteria, notAtSea, allAtPeace],
         effect: (
           unit: Unit,
           to: Tile,
