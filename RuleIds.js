@@ -2,9 +2,11 @@
 // The ids of this package's rules that another package is expected to name (civ-clone/web-renderer#954): a set that
 //  supersedes one, or a host that switches or describes it. Imported, a rename breaks the other package's build.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CITY_SQUARE_WORK_RULE = exports.RAILROAD_BY_HAND_RULE = exports.RAILROAD_MOVEMENT_RULE = exports.NO_RAILROAD_IN_CITIES_RULE = exports.SENATE_RULE = exports.SETTLERS_SHRINK_CITY_RULE = exports.CHIEFTAIN_SETTLERS_RULE = exports.START_AFRESH_RULE = exports.HALVE_CITIES_RULE = exports.STEAL_RULE = void 0;
+exports.CITY_SQUARE_WORK_RULE = exports.RAILROAD_BY_HAND_RULE = exports.RAILROAD_MOVEMENT_RULE = exports.NO_RAILROAD_IN_CITIES_RULE = exports.SENATE_RULE = exports.SETTLERS_SHRINK_CITY_RULE = exports.CHIEFTAIN_SETTLERS_RULE = exports.START_AFRESH_RULE = exports.HALVE_CITIES_RULE = exports.NOTHING_FOUND_RULE = exports.STEAL_RULE = void 0;
 /** A Diplomat steals the first advance it can, walking v474.05's list of advances from a random one. */
 exports.STEAL_RULE = 'civ1-unit:unit/technology-stolen/steal';
+/** A Diplomat that finds nothing to steal says so: `city:no-technology-found`, with the city and the thief. */
+exports.NOTHING_FOUND_RULE = 'civ1-unit:unit/technology-stolen/nothing-found';
 /** Every city near a nuclear detonation loses half its size, SDI Defense or not. */
 exports.HALVE_CITIES_RULE = 'civ1-unit:unit/detonated/halve-cities';
 /** A unit that changes sides arrives as a new unit would: not a veteran, not fortified, with no moves. */

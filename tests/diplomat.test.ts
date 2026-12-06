@@ -16,7 +16,7 @@ import {
   Alphabet as LibraryAlphabet,
   Writing as LibraryWriting,
 } from '@civ-clone/library-science/Advances';
-import { START_AFRESH_RULE, STEAL_RULE } from '../RuleIds';
+import { NOTHING_FOUND_RULE, START_AFRESH_RULE, STEAL_RULE } from '../RuleIds';
 import { Fortified, Veteran } from '../UnitImprovements';
 import { Gold, Production } from '@civ-clone/library-city/Yields';
 import { Grassland, Ocean } from '@civ-clone/civ1-world/Terrains';
@@ -288,7 +288,8 @@ describe('Diplomats', (): void => {
       expect(actionsOf(diplomatUnit, city.tile())).to.deep.equal([]);
     });
 
-    it('should not be offered stealing from a city already robbed, or with nothing new to take', (): void => {
+    // civ-clone/web-renderer#972: v474.05 offers it against any city not already robbed (civd `DIPLOMAT.C` `dip_menu`).
+    it('should not be offered stealing from a city already robbed, but should with nothing new to take', (): void => {
       const player = addPlayer(0),
         rival = addPlayer(0, Alphabet),
         poor = addPlayer(0),
@@ -309,7 +310,7 @@ describe('Diplomats', (): void => {
       );
       expect(
         actionsOf(addUnit(Diplomat, player, world.get(4, 10)), poorCity.tile())
-      ).to.not.include('StealTechnology');
+      ).to.include('StealTechnology');
     });
 
     it('should not be offered inciting a capital', (): void => {
@@ -426,6 +427,9 @@ describe('Diplomats', (): void => {
       expect(
         events.find(([event]) => event === 'player:advance-stolen')
       ).to.deep.equal(['player:advance-stolen', player, rival, Writing, city]);
+      expect(events.map(([event]) => event)).not.to.include(
+        'city:no-technology-found'
+      );
       expect(
         actionsOf(addUnit(Diplomat, addPlayer(0), world.get(4, 4)), city.tile())
       ).to.not.include('StealTechnology');
@@ -440,8 +444,11 @@ describe('Diplomats', (): void => {
 
       expect(
         ruleRegistry.get(TechnologyStolen).map((rule) => rule.id())
-      ).to.eql([STEAL_RULE]);
+      ).to.eql([STEAL_RULE, NOTHING_FOUND_RULE]);
       expect(STEAL_RULE).to.equal('civ1-unit:unit/technology-stolen/steal');
+      expect(NOTHING_FOUND_RULE).to.equal(
+        'civ1-unit:unit/technology-stolen/nothing-found'
+      );
 
       // Slot 3 of 72, after Currency (2): the walk goes on to Writing (22).
       random.push(3.5 / 72, 0.9);
@@ -457,8 +464,8 @@ describe('Diplomats', (): void => {
     });
 
     // civ-clone/web-renderer#960: v474.05's `has_tech()` knows no advance of the Barbarians'. Steal Technology is still
-    //  offered against their city, as `action`'s `canSteal` is shared with `civ1-enhanced`'s rule; v474.05 offers it
-    //  too, and says "No new technology found.", keeping the Diplomat.
+    //  offered against their city, as v474.05 offers it, which says "No new technology found.", keeping the Diplomat
+    //  (#972).
     it('should take nothing from a Barbarian city, having drawn once, and keep the Diplomat', (): void => {
       const player = addPlayer(0),
         barbarians = addPlayer(0, LibraryWriting, LibraryAlphabet),
@@ -478,20 +485,37 @@ describe('Diplomats', (): void => {
       expect(events.map(([event]) => event)).not.to.include(
         'player:advance-stolen'
       );
+      expect(
+        events.find(([event]) => event === 'city:no-technology-found')
+      ).to.deep.equal(['city:no-technology-found', city, player]);
     });
 
-    it('should never take a repeatable advance', (): void => {
+    it('should never take a repeatable advance, finding nothing new, with its moves kept and the city not marked', (): void => {
       class Repeatable extends Advance {
         static readonly repeatable = true;
       }
 
       const player = addPlayer(0, Alphabet),
         rival = addPlayer(0, Alphabet, Repeatable),
-        city = addCity(rival, world.get(5, 5));
+        city = addCity(rival, world.get(5, 5)),
+        diplomatUnit = addUnit(Diplomat, player, world.get(4, 5)),
+        moves = diplomatUnit.moves().value();
 
+      random.push(0.5);
+
+      find(diplomatUnit, city.tile(), StealTechnology).perform();
+
+      expect(playerResearchRegistry.getByPlayer(player).completed(Repeatable))
+        .to.false;
+      expect(diplomatUnit.destroyed()).to.false;
+      expect(diplomatUnit.tile()).to.equal(world.get(4, 5));
+      expect(diplomatUnit.moves().value()).to.equal(moves);
       expect(
-        actionsOf(addUnit(Diplomat, player, world.get(4, 5)), city.tile())
-      ).to.not.include('StealTechnology');
+        events.find(([event]) => event === 'city:no-technology-found')
+      ).to.deep.equal(['city:no-technology-found', city, player]);
+      expect(actionsOf(diplomatUnit, city.tile())).to.include(
+        'StealTechnology'
+      );
     });
 
     it('should end the peace when stealing at peace', (): void => {

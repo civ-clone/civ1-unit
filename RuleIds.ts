@@ -4,6 +4,10 @@
 /** A Diplomat steals the first advance it can, walking v474.05's list of advances from a random one. */
 export const STEAL_RULE = 'civ1-unit:unit/technology-stolen/steal';
 
+/** A Diplomat that finds nothing to steal says so: `city:no-technology-found`, with the city and the thief. */
+export const NOTHING_FOUND_RULE =
+  'civ1-unit:unit/technology-stolen/nothing-found';
+
 /** Every city near a nuclear detonation loses half its size, SDI Defense or not. */
 export const HALVE_CITIES_RULE = 'civ1-unit:unit/detonated/halve-cities';
 

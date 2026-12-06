@@ -53,7 +53,9 @@ import stealAdvance, {
   firstStealableAdvance,
   stealableAdvances,
 } from '../../lib/stealAdvance';
-import { STEAL_RULE } from '../../RuleIds';
+import { NOTHING_FOUND_RULE, STEAL_RULE } from '../../RuleIds';
+import AdvanceStolen from '@civ-clone/base-unit-action-steal-technology/AdvanceStolen';
+import Low from '@civ-clone/core-rule/Priorities/Low';
 import TechnologyStolen from '@civ-clone/base-unit-action-steal-technology/Rules/TechnologyStolen';
 import Unit from '@civ-clone/core-unit/Unit';
 import UnitBribed from '@civ-clone/base-unit-action-bribe-unit/Rules/UnitBribed';
@@ -87,7 +89,16 @@ export const getRules = (
 )[] => {
   // Pays `cost` from `unit`'s owner's gold, if it has that much (base-unit-agent's `pay`).
   const pay = (unit: Unit, cost: number): boolean =>
-    payFrom(unit.player(), cost, Gold, playerTreasuryRegistry);
+      payFrom(unit.player(), cost, Gold, playerTreasuryRegistry),
+    // Whether an advance has been stolen from `city` since it last changed hands.
+    robbed = (city: City): boolean =>
+      interactionRegistry
+        .entries()
+        .some(
+          (interaction): boolean =>
+            interaction instanceof AdvanceStolen &&
+            (interaction as unknown as AdvanceStolen).city() === city
+        );
 
   return [
     // A one-way record: the host has no embassy with the Diplomat's civilization unless it sends a Diplomat of its own.
@@ -153,6 +164,21 @@ export const getRules = (
         });
 
         return true;
+      })
+    ),
+
+    // v474.05 tells the human "No new technology found." when its walk finds nothing, and keeps the Diplomat, with its
+    //  moves, and the city unmarked (civd `DIPLOMAT.C` `dip_menu`, civ-clone/web-renderer#972). Last, after whichever
+    //  rule steals (this package's or `civ1-enhanced`'s): a city that is still not marked as robbed had nothing taken.
+    new TechnologyStolen(
+      NOTHING_FOUND_RULE,
+      new Low(),
+      new Effect((unit: Unit, city: City): boolean => {
+        if (!robbed(city)) {
+          engine.emit('city:no-technology-found', city, unit.player());
+        }
+
+        return false;
       })
     ),
 

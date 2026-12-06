@@ -95,7 +95,6 @@ import { bribeCost, inciteCost } from '../../lib/diplomatCosts';
 import AdvanceStolen from '@civ-clone/base-unit-action-steal-technology/AdvanceStolen';
 import { Palace } from '@civ-clone/library-city/CityImprovements';
 import Player from '@civ-clone/core-player/Player';
-import { stealableAdvances } from './diplomat';
 import {
   Forest,
   Grassland,
@@ -380,7 +379,8 @@ export const getRules = (
   // A Diplomat's actions on a rival's city (v474.05 `PlayerTurn.cs` L1802-L1905, civ-clone/web-renderer#58): next to
   //  it, with moves left, and not from a ship. Units in the city don't matter: the Diplomat never enters it.
   const { diplomatCriteria } = diplomat({ cityRegistry }),
-    // Once per city, and only with something to take.
+    // Once per city, whether or not there's anything to take: v474.05 offers it against any city not already robbed,
+    //  and the Diplomat that finds nothing says so (`diplomat`'s `NOTHING_FOUND_RULE`, civ-clone/web-renderer#972).
     canSteal = buildCanSteal(
       { cityRegistry },
       (unit: Unit, city: City): boolean =>
@@ -390,9 +390,7 @@ export const getRules = (
             (interaction) =>
               interaction instanceof AdvanceStolen &&
               (interaction as unknown as AdvanceStolen).city() === city
-          ) &&
-        stealableAdvances(unit.player(), city.player(), playerResearchRegistry)
-          .length > 0
+          )
     ),
     // One embassy with each civilization.
     hasNoEmbassy = buildHasNoEmbassy({ cityRegistry, interactionRegistry }),
