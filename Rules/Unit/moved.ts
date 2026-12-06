@@ -208,6 +208,12 @@ export const getRules = (
         manifest.transport().unload(unit);
 
         transportRegistry.unregister(manifest);
+
+        // Woken, as a unit that leaves a transport with a plain `Move` is (`moved/take-off`): asleep ashore, nothing
+        //  would ever wake it (civ-clone/web-renderer#1109).
+        if (unit.busy() instanceof Stowed) {
+          unit.setBusy();
+        }
       })
     ),
     new Moved(

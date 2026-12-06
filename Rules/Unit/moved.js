@@ -97,6 +97,11 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
             const manifest = transportRegistry.getByUnit(unit);
             manifest.transport().unload(unit);
             transportRegistry.unregister(manifest);
+            // Woken, as a unit that leaves a transport with a plain `Move` is (`moved/take-off`): asleep ashore, nothing
+            //  would ever wake it (civ-clone/web-renderer#1109).
+            if (unit.busy() instanceof Stowed_1.default) {
+                unit.setBusy();
+            }
         })),
         new Moved_1.default(
         // A unit can leave its transport with a plain `Move`, keeping its moves (`Disembark` would end its turn): an
