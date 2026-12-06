@@ -23,9 +23,8 @@ import register from '../registerRules';
 // civ-clone/web-renderer#1061: a pillage takes what v474.05 takes (`CONTROL.C`, the 'P' command): Irrigation or a Mine,
 //  else the Railroad, else the Road, and never anything else on the square, such as Pollution.
 describe('pillage', (): void => {
-  // Builds `Improvements` on a square in the order given, so whatever comes first is first on the tile, then has a
-  //  Warrior pillage it, and returns the names of what is left.
-  // A Warrior on a square with `Improvements` built in the order given, and the actions it's offered there.
+  // A Warrior on a square with `Improvements` built in the order given, so whatever comes first is first on the tile,
+  //  and the actions it's offered there.
   const setUp = async (
     Improvements: (typeof TileImprovement)[],
     inCity = false
@@ -58,6 +57,7 @@ describe('pillage', (): void => {
     return { game, tile, actions: warrior.actions(tile) };
   };
 
+  // Has the Warrior pillage, and returns the names of what is left.
   const pillage = async (
     ...Improvements: (typeof TileImprovement)[]
   ): Promise<string[]> => {
