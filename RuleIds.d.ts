@@ -46,3 +46,10 @@ export declare const RAILROAD_BY_HAND_RULE =
 /** Settlers stop the work on a new city's square that may not be done there (civ-clone/web-renderer#1135). */
 export declare const CITY_SQUARE_WORK_RULE =
   'civ1-unit:city/created/city-square-work';
+/**
+ * The difficulty level's handicaps in battle, as v474.05 gives them (`BATTLE.C` `battle()`): on Chieftain and Warlord a
+ * computer player's attack on the human is halved, and on Chieftain the human's attacks are doubled
+ * (civ-clone/web-renderer#174). A `BattleStrength` rule.
+ */
+export declare const DIFFICULTY_BATTLE_STRENGTH_RULE =
+  'civ1-unit:unit/battle-strength/difficulty';

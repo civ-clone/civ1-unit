@@ -1,5 +1,6 @@
 import action, { pillageOrder, pillageable } from './Rules/Unit/action';
 import activate from './Rules/Unit/activate';
+import battleStrength from './Rules/Unit/battleStrength';
 import {
   buildRequirements,
   describedRequirements,
@@ -184,6 +185,7 @@ export const register = (game: Game): void => {
       game.strategyNotes,
       game.rules
     ),
+    ...battleStrength(game.difficulty, game.clients),
     ...strength(
       game.cities,
       game.cityImprovements,
