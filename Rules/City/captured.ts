@@ -15,10 +15,10 @@ import City from '@civ-clone/core-city/City';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
 import { High } from '@civ-clone/core-rule/Priorities';
-import InciteRevolt from '@civ-clone/base-unit-action-incite-revolt/InciteRevolt';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import { isRevolt } from '../../lib/revolt';
 
 export const getRules: (
   cityRegistry?: CityRegistry,
@@ -30,7 +30,8 @@ export const getRules: (
   // No longer read: kept so that callers passing it still compile.
   cityGrowthRegistry: CityGrowthRegistry = cityGrowthRegistryInstance
 ): Captured[] => [
-  // An incited (or subverted) city takes the old owner's units with it: those in the city and on the tiles around it
+  // An incited (or subverted) city, or one that goes over of its own accord (`lib/revolt`, civ-clone/web-renderer#123),
+  //  takes the old owner's units with it: those in the city and on the tiles around it
   //  that aren't cities, whatever their home, homed in the city now, at any size (civ-clone/web-renderer#58,
   //  civ-clone/web-renderer#969). v474.05 `city_revolt` (`DIPLOMAT.C`) walks all the old owner's units, and re-makes
   //  for the new owner each one on the city's square or next to it on a square that isn't a city, homed in the city:
@@ -54,7 +55,7 @@ export const getRules: (
     new High(),
     new Criterion(
       (city: City, capturingPlayer: Player, originalPlayer: Player, cause) =>
-        cause instanceof InciteRevolt
+        isRevolt(cause)
     ),
     new Effect(
       (city: City, capturingPlayer: Player, originalPlayer: Player): void =>

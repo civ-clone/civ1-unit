@@ -1,3 +1,4 @@
+import { Revolt, isRevolt } from '../lib/revolt';
 import {
   BribeUnit,
   EstablishEmbassy,
@@ -668,6 +669,36 @@ describe('Diplomats', (): void => {
         expect(unitRegistry.getByCity(city)).to.have.length(4);
       })
     );
+
+    // v474.05 sends a city that goes over of its own accord through `city_revolt` too (`CITY.C` ~405,
+    //  civ-clone/web-renderer#123).
+    it('should bring the nearby units over with a city that goes over of its own accord', (): void => {
+      const player = addPlayer(0),
+        rival = addPlayer(0),
+        admired = addCity(player, world.get(9, 9)),
+        city = addCity(rival, world.get(5, 5), 3),
+        garrison = addUnit(Warrior, rival, city.tile(), city),
+        nearby = addUnit(Chariot, rival, world.get(6, 6)),
+        away = addUnit(Warrior, rival, world.get(8, 5), city),
+        cause = new Revolt(city, admired);
+
+      expect([cause.city(), cause.admired()]).to.deep.equal([city, admired]);
+      expect([isRevolt(cause), isRevolt(null), isRevolt({})]).to.deep.equal([
+        true,
+        false,
+        false,
+      ]);
+
+      city.capture(player, cause);
+
+      expect(
+        [garrison, nearby].map((unit) => [unit.player(), unit.city()])
+      ).to.deep.equal([
+        [player, city],
+        [player, city],
+      ]);
+      expect(away.player()).to.equal(rival);
+    });
 
     it('should have the incited city pay for the defectors it now supports', (): void => {
       const player = addPlayer(1000),
