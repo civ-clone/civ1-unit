@@ -94,7 +94,10 @@ import available from '@civ-clone/civ1-world/Rules/TileImprovement/available';
 import built from '@civ-clone/civ1-world/Rules/TileImprovement/built';
 import { expect } from 'chai';
 import movementCost from '../Rules/Unit/movementCost';
-import terrainChanged from '@civ-clone/civ1-world/Rules/Tile/terrain-changed';
+import terrainChanged, {
+  PATTERNED_TERRAIN_CHANGED,
+  getRandomFeatureRules,
+} from '@civ-clone/civ1-world/Rules/Tile/terrain-changed';
 import unitCreated from '../Rules/Unit/created';
 import unitYield from '../Rules/Unit/yield';
 import validateMove from '../Rules/Unit/validateMove';
@@ -598,57 +601,75 @@ describe('Action', (): void => {
     });
   });
 
-  // A special resource stays with the square, as in Civ1, rather than being rolled again for the new terrain.
-  (
-    [
-      [ClearForest, Forest, Game, Plains, Horse],
-      [ClearForest, Forest, null, Plains, null],
-      [PlantForest, Swamp, Oil, Forest, Game],
-      [PlantForest, Jungle, Gems, Forest, Game],
-      [PlantForest, Plains, Horse, Forest, Game],
-      [PlantForest, Grassland, Shield, Forest, null],
-      [PlantForest, Plains, null, Forest, null],
-    ] as [
-      typeof ClearForest | typeof PlantForest,
-      typeof Terrain,
-      typeof TerrainFeature | null,
-      typeof Terrain,
-      typeof TerrainFeature | null
-    ][]
-  ).forEach(([ActionType, From, FromFeature, To, ToFeature]) => {
-    it(`should turn ${From.name}${
-      FromFeature ? ` with ${FromFeature.name}` : ''
-    } into ${To.name} with ${
-      ToFeature ? ToFeature.name : 'no special'
-    } when Settlers finish ${ActionType.name}`, async (): Promise<void> => {
-      const world = await generateFixedWorld({
-          TerrainType: From,
-        }),
-        unit = await getUnit(getPlayer(), world.get(4, 4), Settlers),
-        [action] = unit
-          .actions()
-          .filter(
-            (action: UnitAction): boolean => action instanceof ActionType
+  // With civ1-enhanced's special resources at random, a special stays with the square rather than being rolled again
+  //  for the new terrain. civ1-world's default, v474.05's patterned specials, has tests of its own there
+  //  (civ-clone/web-renderer#1307).
+  describe('with special resources at random', (): void => {
+    const random = getRandomFeatureRules(terrainFeatureRegistry);
+
+    before((): void => {
+      ruleRegistry.disableById(PATTERNED_TERRAIN_CHANGED);
+      ruleRegistry.register(...random);
+    });
+
+    after((): void => {
+      ruleRegistry.unregister(...random);
+      ruleRegistry.enableById(PATTERNED_TERRAIN_CHANGED);
+    });
+
+    (
+      [
+        [ClearForest, Forest, Game, Plains, Horse],
+        [ClearForest, Forest, null, Plains, null],
+        [PlantForest, Swamp, Oil, Forest, Game],
+        [PlantForest, Jungle, Gems, Forest, Game],
+        [PlantForest, Plains, Horse, Forest, Game],
+        [PlantForest, Grassland, Shield, Forest, null],
+        [PlantForest, Plains, null, Forest, null],
+      ] as [
+        typeof ClearForest | typeof PlantForest,
+        typeof Terrain,
+        typeof TerrainFeature | null,
+        typeof Terrain,
+        typeof TerrainFeature | null
+      ][]
+    ).forEach(([ActionType, From, FromFeature, To, ToFeature]) => {
+      it(`should turn ${From.name}${
+        FromFeature ? ` with ${FromFeature.name}` : ''
+      } into ${To.name} with ${
+        ToFeature ? ToFeature.name : 'no special'
+      } when Settlers finish ${ActionType.name}`, async (): Promise<void> => {
+        const world = await generateFixedWorld({
+            TerrainType: From,
+          }),
+          unit = await getUnit(getPlayer(), world.get(4, 4), Settlers),
+          [action] = unit
+            .actions()
+            .filter(
+              (action: UnitAction): boolean => action instanceof ActionType
+            );
+
+        if (FromFeature !== null) {
+          terrainFeatureRegistry.register(
+            new FromFeature(unit.tile().terrain())
           );
+        }
 
-      if (FromFeature !== null) {
-        terrainFeatureRegistry.register(new FromFeature(unit.tile().terrain()));
-      }
+        if (action instanceof ClearForest) {
+          ClearForest.complete(action);
+        } else {
+          PlantForest.complete(action as PlantForest);
+        }
 
-      if (action instanceof ClearForest) {
-        ClearForest.complete(action);
-      } else {
-        PlantForest.complete(action as PlantForest);
-      }
+        expect(unit.tile().terrain()).to.instanceof(To);
+        expect(
+          terrainFeatureRegistry
+            .getByTerrain(unit.tile().terrain())
+            .map((feature: TerrainFeature) => feature.constructor)
+        ).to.eql(ToFeature === null ? [] : [ToFeature]);
 
-      expect(unit.tile().terrain()).to.instanceof(To);
-      expect(
-        terrainFeatureRegistry
-          .getByTerrain(unit.tile().terrain())
-          .map((feature: TerrainFeature) => feature.constructor)
-      ).to.eql(ToFeature === null ? [] : [ToFeature]);
-
-      unitRegistry.unregister(unit);
+        unitRegistry.unregister(unit);
+      });
     });
   });
 
