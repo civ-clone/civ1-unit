@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getRules = void 0;
 const CityGrowthRegistry_1 = require("@civ-clone/core-city-growth/CityGrowthRegistry");
 const CityRegistry_1 = require("@civ-clone/core-city/CityRegistry");
+const PlayerWorldRegistry_1 = require("@civ-clone/core-player-world/PlayerWorldRegistry");
 const UnitRegistry_1 = require("@civ-clone/core-unit/UnitRegistry");
 const Captured_1 = require("@civ-clone/core-city/Rules/Captured");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
@@ -11,7 +12,7 @@ const Priorities_1 = require("@civ-clone/core-rule/Priorities");
 const revolt_1 = require("../../lib/revolt");
 const getRules = (cityRegistry = CityRegistry_1.instance, unitRegistry = UnitRegistry_1.instance, 
 // No longer read: kept so that callers passing it still compile.
-cityGrowthRegistry = CityGrowthRegistry_1.instance) => [
+cityGrowthRegistry = CityGrowthRegistry_1.instance, playerWorldRegistry = PlayerWorldRegistry_1.instance) => [
     // An incited (or subverted) city, or one that goes over of its own accord (`lib/revolt`, civ-clone/web-renderer#123),
     //  takes the old owner's units with it: those in the city and on the tiles around it
     //  that aren't cities, whatever their home, homed in the city now, at any size (civ-clone/web-renderer#58,
@@ -42,6 +43,28 @@ cityGrowthRegistry = CityGrowthRegistry_1.instance) => [
         .flatMap((tile) => unitRegistry.getByTile(tile))
         .filter((unit) => unit.player() === originalPlayer)
         .forEach((unit) => unit.transfer(capturingPlayer, city)))),
+    // The new owner is shown the city's square and the squares it works, before anything else of a capture happens
+    //  (v474.05 `city_revolt`, `DIPLOMAT.C` ~358):
+    //
+    //  ```c
+    //  map_visible_to[cx][cy] |= (1 << new_owner);
+    //  for (m = 0; m < 20; m++)
+    //      map_visible_to[radius_dx[m] + cx][radius_dy[m] + cy] |= (1 << new_owner);
+    //  ```
+    //
+    //  A Diplomat stands beside the city it incites, but a city that goes over of its own accord can be far from anything
+    //  its new owner has seen, and a city can only work squares its owner knows (civ-clone/web-renderer#123). High
+    //  priority, so it is known before `civ1-city` gives its citizens their squares again.
+    new Captured_1.default('civ1-unit:city/captured/revolt-shows-the-city', new Priorities_1.High(), new Criterion_1.default((city, capturingPlayer, originalPlayer, cause) => (0, revolt_1.isRevolt)(cause)), new Effect_1.default((city, capturingPlayer) => {
+        try {
+            playerWorldRegistry
+                .getByPlayer(capturingPlayer)
+                .register(city.tile(), ...city.tiles().entries());
+        }
+        catch (e) {
+            // A player with no map of its own has nothing to be shown.
+        }
+    })),
 ];
 exports.getRules = getRules;
 exports.default = exports.getRules;
