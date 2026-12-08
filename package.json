@@ -23,7 +23,6 @@
     "@civ-clone/core-ai-client": "^0.1.3",
     "@civ-clone/core-player-world": "^0.1.0",
     "@civ-clone/simple-world-generator": "github:civ-clone/simple-world-generator",
-    "@civ-clone/simple-world-path": "github:civ-clone/simple-world-path",
     "@types/chai": "^4.3.4",
     "@types/mocha": "^10.0.1",
     "@types/node": "^14.0.0",
@@ -70,6 +69,7 @@
     "@civ-clone/base-unit-action-attack": "^0.1.11",
     "@civ-clone/base-unit-action-bribe-unit": "^0.1.0",
     "@civ-clone/base-unit-action-build-fortress": "^0.1.1",
+    "@civ-clone/base-unit-action-automate": "^0.1.0",
     "@civ-clone/base-unit-action-build-irrigation": "^0.1.5",
     "@civ-clone/base-unit-action-build-mine": "^0.1.5",
     "@civ-clone/base-unit-action-build-railroad": "^0.1.5",
@@ -78,6 +78,7 @@
     "@civ-clone/base-unit-action-embark": "^0.1.0",
     "@civ-clone/base-unit-action-establish-embassy": "^0.1.0",
     "@civ-clone/base-unit-action-establish-trade-route": "^0.1.0",
+    "@civ-clone/base-unit-action-explore": "^0.1.0",
     "@civ-clone/base-unit-action-goto": "^0.1.8",
     "@civ-clone/base-unit-action-incite-revolt": "^0.1.0",
     "@civ-clone/base-unit-action-industrial-sabotage": "^0.1.0",
@@ -144,6 +145,7 @@
     "@civ-clone/library-diplomacy": "^0.1.4",
     "@civ-clone/library-science": "^0.1.0",
     "@civ-clone/library-government": "^0.1.1",
-    "@civ-clone/library-unit": "^0.1.15"
+    "@civ-clone/library-unit": "^0.1.15",
+    "@civ-clone/simple-world-path": "github:civ-clone/simple-world-path"
   }
 }
