@@ -1,3 +1,6 @@
+import { Revolt, isRevolt } from '../lib/revolt';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import PlayerWorldRegistry from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import {
   BribeUnit,
   EstablishEmbassy,
@@ -89,6 +92,7 @@ describe('Diplomats', (): void => {
     interactionRegistry: InteractionRegistry,
     playerResearchRegistry: PlayerResearchRegistry,
     playerTreasuryRegistry: PlayerTreasuryRegistry,
+    playerWorldRegistry: PlayerWorldRegistry,
     unitImprovementRegistry: UnitImprovementRegistry,
     unitRegistry: UnitRegistry,
     strategyNoteRegistry: StrategyNoteRegistry,
@@ -164,6 +168,7 @@ describe('Diplomats', (): void => {
     cityGrowthRegistry = new CityGrowthRegistry();
     cityImprovementRegistry = new CityImprovementRegistry();
     cityRegistry = new CityRegistry();
+    playerWorldRegistry = new PlayerWorldRegistry();
     interactionRegistry = new InteractionRegistry();
     playerResearchRegistry = new PlayerResearchRegistry();
     playerTreasuryRegistry = new PlayerTreasuryRegistry();
@@ -218,7 +223,12 @@ describe('Diplomats', (): void => {
         engine,
         rng
       ),
-      ...cityCaptured(cityRegistry, unitRegistry, cityGrowthRegistry),
+      ...cityCaptured(
+        cityRegistry,
+        unitRegistry,
+        cityGrowthRegistry,
+        playerWorldRegistry
+      ),
       ...transferred(unitImprovementRegistry, engine, strategyNoteRegistry),
       ...turnEnd(
         unitRegistry,
@@ -668,6 +678,75 @@ describe('Diplomats', (): void => {
         expect(unitRegistry.getByCity(city)).to.have.length(4);
       })
     );
+
+    // v474.05 sends a city that goes over of its own accord through `city_revolt` too (`CITY.C` ~405,
+    //  civ-clone/web-renderer#123).
+    it('should bring the nearby units over with a city that goes over of its own accord', (): void => {
+      const player = addPlayer(0),
+        rival = addPlayer(0),
+        admired = addCity(player, world.get(9, 9)),
+        city = addCity(rival, world.get(5, 5), 3),
+        garrison = addUnit(Warrior, rival, city.tile(), city),
+        nearby = addUnit(Chariot, rival, world.get(6, 6)),
+        away = addUnit(Warrior, rival, world.get(8, 5), city),
+        cause = new Revolt(city, admired);
+
+      expect([cause.city(), cause.admired()]).to.deep.equal([city, admired]);
+      expect([isRevolt(cause), isRevolt(null), isRevolt({})]).to.deep.equal([
+        true,
+        false,
+        false,
+      ]);
+
+      city.capture(player, cause);
+
+      expect(
+        [garrison, nearby].map((unit) => [unit.player(), unit.city()])
+      ).to.deep.equal([
+        [player, city],
+        [player, city],
+      ]);
+      expect(away.player()).to.equal(rival);
+    });
+
+    // `city_revolt` marks the city's square and the 20 around it as seen by the new owner (`DIPLOMAT.C` ~358).
+    it('should show the new owner the city and the squares it works, incited or going over of its own accord', (): void => {
+      [
+        (city: City) => Object.create(InciteRevolt.prototype),
+        (city: City) => new Revolt(city, city),
+      ].forEach((causeFor): void => {
+        const player = addPlayer(0),
+          rival = addPlayer(0),
+          city = addCity(rival, world.get(5, 5), 3),
+          playerWorld = new PlayerWorld(player, world, ruleRegistry),
+          worked = [world.get(5, 5), world.get(7, 5), world.get(4, 3)];
+
+        Object.assign(city, {
+          tiles: () => ({ entries: () => worked.slice(1) }),
+        });
+        playerWorldRegistry.register(playerWorld);
+
+        expect(worked.some((tile) => playerWorld.includes(tile))).to.false;
+
+        city.capture(player, causeFor(city));
+
+        expect(worked.every((tile) => playerWorld.includes(tile))).to.true;
+        expect(playerWorld.includes(world.get(9, 9))).to.false;
+      });
+
+      // A conquest shows nothing by this rule, and a player with no map is no trouble.
+      const player = addPlayer(0),
+        city = addCity(addPlayer(0), world.get(5, 5), 3),
+        playerWorld = new PlayerWorld(player, world, ruleRegistry);
+
+      playerWorldRegistry.register(playerWorld);
+      city.capture(player);
+
+      expect(playerWorld.includes(city.tile())).to.false;
+      expect(() =>
+        city.capture(addPlayer(0), new Revolt(city, city))
+      ).to.not.throw();
+    });
 
     it('should have the incited city pay for the defectors it now supports', (): void => {
       const player = addPlayer(1000),
