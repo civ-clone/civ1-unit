@@ -127,7 +127,7 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
         })),
         new Moved_1.default('civ1-unit:unit/moved/break-peace-treaty', 
         // Any action with an enemy: a sneak attack or capture, or a Diplomat stealing or inciting at peace.
-        new Criterion_1.default((unit, action) => (0, breakPeace_1.hasEnemy)(action)), new Effect_1.default((unit, action) => (0, breakPeace_1.default)(unit, action, interactionRegistry, ruleRegistry))),
+        new Criterion_1.default((unit, action) => (0, breakPeace_1.hasEnemy)(action)), new Effect_1.default((unit, action) => (0, breakPeace_1.default)(unit, action, interactionRegistry, ruleRegistry, unitRegistry))),
     ];
 };
 exports.getRules = getRules;
