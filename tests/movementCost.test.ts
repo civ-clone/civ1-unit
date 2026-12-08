@@ -22,6 +22,10 @@ import StrategyNote from '@civ-clone/core-strategy/StrategyNote';
 import StrategyNoteRegistry from '@civ-clone/core-strategy/StrategyNoteRegistry';
 import Unit from '@civ-clone/core-unit/Unit';
 import { generateKey as buildRouteKey } from '@civ-clone/base-unit-action-build-route/BuildRoute';
+import BasePathFinder from '@civ-clone/simple-world-path/BasePathFinder';
+import CityRegistry from '@civ-clone/core-city/CityRegistry';
+import UnitRegistry from '@civ-clone/core-unit/UnitRegistry';
+import RouteStep from '@civ-clone/simple-world-path/RouteStep';
 import freeRailroadMove from '../Rules/Unit/freeRailroadMove';
 import { generateKey as goToKey } from '@civ-clone/base-unit-action-goto/GoTo';
 
@@ -167,7 +171,9 @@ describe('unit:movementCost railroad by hand', (): void => {
   const cost = async (
     player: Player,
     key: ((unit: Unit) => string) | null = null,
-    stale = false
+    stale = false,
+    // The move asked about: one being made, or a path finder's step of a route it is searching for.
+    Step: typeof Move | typeof RouteStep = Move
   ): Promise<number> => {
     const world = new World(new FillGenerator(5, 5, Grassland), ruleRegistry);
 
@@ -190,13 +196,55 @@ describe('unit:movementCost railroad by hand', (): void => {
       );
     }
 
-    return new Move(
+    return new Step(
       unit.tile(),
       world.get(2, 1),
       unit,
       ruleRegistry
     ).movementCost();
   };
+
+  // civ-clone/web-renderer#1627: a route is searched for before its order is noted, and is only ever followed under
+  //  one, so its steps cost what they will when moved.
+  it("should cost a road move for a step of a route being searched for, the human's too", async (): Promise<void> => {
+    expect(await cost(human, null, false, RouteStep)).to.approximately(
+      1 / 3,
+      0.0001
+    );
+    expect(await cost(computer, null, false, RouteStep)).to.approximately(
+      1 / 3,
+      0.0001
+    );
+  });
+
+  it("should have the path finder cost the human's route at a road move a railroad step", async (): Promise<void> => {
+    const world = new World(new FillGenerator(5, 5, Grassland), ruleRegistry);
+
+    await world.build();
+
+    [world.get(1, 1), world.get(2, 1), world.get(3, 1)].forEach(
+      (tile: Tile): void =>
+        tileImprovementRegistry.register(
+          new Road(tile, ruleRegistry),
+          new Railroad(tile, ruleRegistry)
+        )
+    );
+
+    const unit = new Warrior(null, human, world.get(1, 1), ruleRegistry);
+
+    expect(
+      new BasePathFinder(
+        unit,
+        world.get(1, 1),
+        world.get(3, 1),
+        ruleRegistry,
+        new CityRegistry(),
+        new UnitRegistry()
+      )
+        .generate()
+        .movementCost()
+    ).to.approximately(2 / 3, 0.0001);
+  });
 
   it("should cost nothing for the human's unit moved by hand", async (): Promise<void> => {
     expect(await cost(human)).to.equal(0);

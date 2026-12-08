@@ -23,4 +23,8 @@ for a road move (civ-clone/web-renderer#1029). Each is a rule a rule set can sup
   `false` refuses it.
 - `civ1-unit:unit/movement-cost/railroad` (`RuleIds.RAILROAD_MOVEMENT_RULE`), a `MovementCost` rule. v474.05 gives this
   only to the human's units moving by hand, not to the computer players' or to a goto (civ-clone/web-renderer#1134):
-  not followed here.
+  `civ1-unit:unit/free-railroad-move/human-by-hand` (`RuleIds.RAILROAD_BY_HAND_RULE`), a `FreeRailroadMove` rule,
+  refuses everyone else, who pay a road move a step. A route being searched for is costed the same way: the path
+  finder asks about a `RouteStep` (`simple-world-path`), which is never a move by hand, so a GoTo's route is planned
+  at what it will cost to follow (civ-clone/web-renderer#1627). `civ1-enhanced`'s `railroads-for-everyone` takes this
+  rule's place, on to start with.
