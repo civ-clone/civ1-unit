@@ -21,6 +21,8 @@ import { RAILROAD_BY_HAND_RULE } from '../RuleIds';
 import StrategyNote from '@civ-clone/core-strategy/StrategyNote';
 import StrategyNoteRegistry from '@civ-clone/core-strategy/StrategyNoteRegistry';
 import Unit from '@civ-clone/core-unit/Unit';
+import { generateKey as automateKey } from '@civ-clone/base-unit-action-automate/Automate';
+import { generateKey as exploreKey } from '@civ-clone/base-unit-action-explore/Explore';
 import { generateKey as buildRouteKey } from '@civ-clone/base-unit-action-build-route/BuildRoute';
 import BasePathFinder from '@civ-clone/simple-world-path/BasePathFinder';
 import CityRegistry from '@civ-clone/core-city/CityRegistry';
@@ -258,6 +260,12 @@ describe('unit:movementCost railroad by hand', (): void => {
   it("should cost a road move for the human's unit on a GoTo or a road or railroad order", async (): Promise<void> => {
     expect(await cost(human, goToKey)).to.approximately(1 / 3, 0.0001);
     expect(await cost(human, buildRouteKey)).to.approximately(1 / 3, 0.0001);
+  });
+
+  // Orders v474.05 doesn't have: a unit left to itself is no more moved by hand, and its route is costed as a route.
+  it("should cost a road move for the human's unit left to explore or to work the land", async (): Promise<void> => {
+    expect(await cost(human, exploreKey)).to.approximately(1 / 3, 0.0001);
+    expect(await cost(human, automateKey)).to.approximately(1 / 3, 0.0001);
   });
 
   it('should cost nothing for a step by hand away from an order called off', async (): Promise<void> => {
