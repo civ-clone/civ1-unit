@@ -1,8 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getRules = exports.CITY_SQUARE_WORK_RULE = exports.defenders = void 0;
-const BuildPreferencesRegistry_1 = require("@civ-clone/core-city-build/BuildPreferencesRegistry");
+exports.getRules = exports.FIRST_BUILD_DEFENDER_RULE = exports.CITY_SQUARE_WORK_RULE = exports.defenders = void 0;
 const CityBuildRegistry_1 = require("@civ-clone/core-city-build/CityBuildRegistry");
+const ClientRegistry_1 = require("@civ-clone/core-client/ClientRegistry");
+const RuleIds_1 = require("../../RuleIds");
+Object.defineProperty(exports, "CITY_SQUARE_WORK_RULE", { enumerable: true, get: function () { return RuleIds_1.CITY_SQUARE_WORK_RULE; } });
+Object.defineProperty(exports, "FIRST_BUILD_DEFENDER_RULE", { enumerable: true, get: function () { return RuleIds_1.FIRST_BUILD_DEFENDER_RULE; } });
 const Units_1 = require("../../Units");
 const TileImprovements_1 = require("@civ-clone/civ1-world/TileImprovements");
 const RuleRegistry_1 = require("@civ-clone/core-rule/RuleRegistry");
@@ -16,18 +19,26 @@ const BuildingRoad_1 = require("@civ-clone/base-unit-action-build-road/Rules/Bui
 const TileImprovementRegistry_1 = require("@civ-clone/core-tile-improvement/TileImprovementRegistry");
 const Created_1 = require("@civ-clone/core-city/Rules/Created");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
-const RuleIds_1 = require("../../RuleIds");
-Object.defineProperty(exports, "CITY_SQUARE_WORK_RULE", { enumerable: true, get: function () { return RuleIds_1.CITY_SQUARE_WORK_RULE; } });
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Priorities_1 = require("@civ-clone/core-rule/Priorities");
-// What a new city builds first for a player who asks it to build a defender, best first (civ-clone/web-renderer#691).
-exports.defenders = [
-    Units_1.MechanizedInfantry,
-    Units_1.Rifleman,
-    Units_1.Musketman,
-    Units_1.Spearman,
-    Units_1.Warrior,
-];
+const isHuman_1 = require("@civ-clone/civ1-difficulty/isHuman");
+// What a person's new city builds first, best first (civ-clone/web-renderer#691, #1813). v474.05 `CITY.C`, as the city
+//  is founded:
+//
+//  ```c
+//  townbuf[city].production = UTYPE_MILITIA;
+//  if (has_tech(player, 34)) {
+//      townbuf[city].production = UTYPE_MUSKETEERS;
+//  }
+//  if (has_tech(player, 64)) {
+//      townbuf[city].production = UTYPE_RIFLEMEN;
+//  }
+//  ```
+//
+//  Advance 34 is Gunpowder and 64 Conscription. Gunpowder makes the Warrior obsolete and Conscription the Musketman
+//  (`Requirements`), so while units go obsolete (`OBSOLESCENCE`) only one of these can be built at a time, as there.
+//  Without that, the best of them is taken, as v474.05's last assignment is.
+exports.defenders = [Units_1.Rifleman, Units_1.Musketman, Units_1.Warrior];
 // The improvement each terrain job builds, by the `Busy` rule its Settlers are given.
 const jobs = [
     [BuildingFortress_1.default, TileImprovements_1.Fortress],
@@ -36,7 +47,7 @@ const jobs = [
     [BuildingRailroad_1.default, TileImprovements_1.Railroad],
     [BuildingRoad_1.default, TileImprovements_1.Road],
 ];
-const getRules = (cityBuildRegistry = CityBuildRegistry_1.instance, buildPreferencesRegistry = BuildPreferencesRegistry_1.instance, unitRegistry = UnitRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, tileImprovementRegistry = TileImprovementRegistry_1.instance) => [
+const getRules = (cityBuildRegistry = CityBuildRegistry_1.instance, clientRegistry = ClientRegistry_1.instance, unitRegistry = UnitRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, tileImprovementRegistry = TileImprovementRegistry_1.instance) => [
     // Settlers at work on the square a city is founded on stop what may no longer be built there, as they would have
     //  been refused it on a city's square (civ-clone/web-renderer#1135): a Fortress never, and anything a
     //  `BuildOnCitySquare` rule refuses (Civ1's Railroad, unless a rule set supersedes that). They stop too what the
@@ -60,9 +71,15 @@ const getRules = (cityBuildRegistry = CityBuildRegistry_1.instance, buildPrefere
         unit.setActive();
     }))),
     new Created_1.default(
-    // A new city starts on the best defender it can build, even with a unit already in it, as Civ1's first build would
-    //  be, rather than asking (civ-clone/web-renderer#691). Low, so after the ruleset has given the city its build.
-    'civ1-unit:city/created/first-build-defender', new Priorities_1.Low(), new Criterion_1.default((city) => buildPreferencesRegistry.get(city.player()).firstBuild), new Effect_1.default((city) => {
+    // A person's new city starts on the defender it can build (`defenders`, above), even with a unit already in it, as
+    //  v474.05's first build is (civ-clone/web-renderer#691, #1813). A computer player's city has its own choice
+    //  instead: v474.05 replaces the defender with `find_slot` (`CITY.C`, `townbuf[city].production =
+    //  find_slot(player, city);`), which its own client makes here. Low, so after the ruleset has given the city its
+    //  build.
+    RuleIds_1.FIRST_BUILD_DEFENDER_RULE, new Priorities_1.Low(), new Criterion_1.default((city) => (0, isHuman_1.default)(city.player(), clientRegistry)), 
+    // Only a city that has a build: a ruleset without one (a test's, say) gives it nothing to choose.
+    new Criterion_1.default((city) => cityBuildRegistry.filter((cityBuild) => cityBuild.city() === city)
+        .length > 0), new Effect_1.default((city) => {
         const cityBuild = cityBuildRegistry.getByCity(city), available = cityBuild.available().map((buildItem) => buildItem.item()), defender = exports.defenders.find((UnitType) => available.includes(UnitType));
         if (cityBuild.building() !== null || !defender) {
             return;

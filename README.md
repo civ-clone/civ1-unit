@@ -29,3 +29,18 @@ for a road move (civ-clone/web-renderer#1029). Each is a rule a rule set can sup
   at what it will cost to follow (civ-clone/web-renderer#1627). A unit left to explore or to work the land by itself,
   orders v474.05 doesn't have, isn't moved by hand either, and pays as its route was costed. `civ1-enhanced`'s `railroads-for-everyone` takes this
   rule's place, on to start with.
+
+## A city's builds
+
+As in v474.05, a person's city chooses some of its builds for itself (civ-clone/web-renderer#1813). Each is a rule a
+rule set can supersede by id, as `civ1-enhanced` does:
+
+- `civ1-unit:city/created/first-build-defender` (`RuleIds.FIRST_BUILD_DEFENDER_RULE`), a `Created` rule. A new city
+  starts on a Warrior, a Musketman with Gunpowder, or a Rifleman with Conscription (`CITY.C`), unless something has
+  already given it a build. A computer player's city is left to its own choice, as v474.05's `find_slot` makes it.
+- `civ1-unit:city/building-complete/repeat-unit` (`RuleIds.REPEAT_UNIT_RULE`), a `BuildingComplete` rule. A city that
+  finishes a unit starts another of the same, whatever the unit is (`CITYMGT.C`), unless the city is on Auto or can no
+  longer build it, or what's queued comes first. A computer player's city chooses again, as v474.05's `city_retarget`
+  makes it.
+
+A person is a player whose clients are not computer players' (`civ1-difficulty`'s `isHuman`).

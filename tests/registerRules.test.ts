@@ -3,10 +3,12 @@ import Halted from '@civ-clone/base-unit-action-goto/Rules/Halted';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Game } from '@civ-clone/core-game/Game';
 import { Ocean } from '@civ-clone/civ1-world/Terrains';
+import Client from '@civ-clone/core-client/Client';
 import Player from '@civ-clone/core-player/Player';
 import World from '@civ-clone/core-world/World';
 import { expect } from 'chai';
 import { OBSOLESCENCE } from '../RuleSets';
+import { REPEAT_UNIT_RULE } from '../RuleIds';
 import { obsoletedBy } from '../Requirements';
 import register from '../registerRules';
 
@@ -100,8 +102,8 @@ describe('registerRules', (): void => {
     expect(emitted.length).to.equal(1);
     expect(emitted[0][0] === warrior && emitted[0][1] === tile).true;
   });
-  // Each game's own (civ-clone/web-renderer#873): a player's choice in one game doesn't reach another's rules.
-  it('should act on the game`s own build preferences', async (): Promise<void> => {
+  // Each game's own (civ-clone/web-renderer#873, #1813): a player's client in one game doesn't reach another's rules.
+  it('should ask the game`s own clients whose city repeats a unit', async (): Promise<void> => {
     const { game, player, tile } = await setUp(),
       other = new Game();
 
@@ -112,13 +114,12 @@ describe('registerRules', (): void => {
         auto: (): boolean => false,
         city: () => ({ player: (): Player => player }),
       },
-      id = 'civ1-unit:city/building-complete/repeat-military-unit',
       repeats = (inGame: Game): boolean =>
-        inGame.rules.getById(id)!.validate(cityBuild, warrior);
+        inGame.rules.getById(REPEAT_UNIT_RULE)!.validate(cityBuild, warrior);
 
     expect(repeats(game)).false;
 
-    game.buildPreferences.set(player, { repeat: true });
+    game.clients.register(new Client(player));
 
     expect(repeats(game)).true;
     expect(repeats(other)).false;

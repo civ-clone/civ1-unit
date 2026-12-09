@@ -1,22 +1,22 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getRules = exports.notRepeated = void 0;
-const BuildPreferencesRegistry_1 = require("@civ-clone/core-city-build/BuildPreferencesRegistry");
 const CityGrowthRegistry_1 = require("@civ-clone/core-city-growth/CityGrowthRegistry");
 const CityRegistry_1 = require("@civ-clone/core-city/CityRegistry");
+const ClientRegistry_1 = require("@civ-clone/core-client/ClientRegistry");
 const Engine_1 = require("@civ-clone/core-engine/Engine");
 const Units_1 = require("../../Units");
+const RuleIds_1 = require("../../RuleIds");
 const FoundsCities_1 = require("@civ-clone/base-unit-trait-founds-cities/FoundsCities");
-const NonCombatant_1 = require("@civ-clone/base-unit-trait-non-combatant/NonCombatant");
 const UnitImprovements_1 = require("../../UnitImprovements");
 const UnitImprovementRegistry_1 = require("@civ-clone/core-unit-improvement/UnitImprovementRegistry");
 const BulidingComplete_1 = require("@civ-clone/core-city-build/Rules/BulidingComplete");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Priorities_1 = require("@civ-clone/core-rule/Priorities");
-const RuleIds_1 = require("../../RuleIds");
 const Unit_1 = require("@civ-clone/core-unit/Unit");
 const homeCity_1 = require("../../lib/homeCity");
+const isHuman_1 = require("@civ-clone/civ1-difficulty/isHuman");
 /**
  * The units a player who keeps building military units is still asked about (civ-clone/web-renderer#690).
  *
@@ -26,7 +26,7 @@ const homeCity_1 = require("../../lib/homeCity");
 exports.notRepeated = [Units_1.Caravan, Units_1.Diplomat, Units_1.Settlers];
 // A unit made in a city that `FoundsCities` (Settlers): it costs the city a citizen.
 const foundsCities = (buildItem) => buildItem instanceof Unit_1.default && buildItem.hasTrait(FoundsCities_1.default);
-const getRules = (cityGrowthRegistry = CityGrowthRegistry_1.instance, buildPreferencesRegistry = BuildPreferencesRegistry_1.instance, cityRegistry = CityRegistry_1.instance, unitImprovementRegistry = UnitImprovementRegistry_1.instance, engine = Engine_1.instance) => {
+const getRules = (cityGrowthRegistry = CityGrowthRegistry_1.instance, clientRegistry = ClientRegistry_1.instance, cityRegistry = CityRegistry_1.instance, unitImprovementRegistry = UnitImprovementRegistry_1.instance, engine = Engine_1.instance) => {
     // Settlers cost their city a citizen, unless it is a size-1 city that is its player's only one, which keeps it. A
     //  size-1 city with others is removed, and the Settlers stay on its square (civ-clone/web-renderer#959). v474.05
     //  `CITYMGT.C`, once the unit is made:
@@ -73,14 +73,24 @@ const getRules = (cityGrowthRegistry = CityGrowthRegistry_1.instance, buildPrefe
     }));
     return [
         new BulidingComplete_1.default(
-        // A player who keeps building military units gets another of the same, without being asked (civ-clone/web-renderer#690),
-        //  unless the city can no longer build it, when it is left to them, as in Civ1. Not Civ1's: it asks after every
-        //  unit. Before the completion is announced, so the announcement can tell the city carried on.
-        'civ1-unit:city/building-complete/repeat-military-unit', new Priorities_1.High(), new Criterion_1.default((cityBuild, buildItem) => buildItem instanceof Unit_1.default &&
-            !buildItem.hasTrait(NonCombatant_1.default) &&
-            !buildItem.hasTrait(FoundsCities_1.default) &&
+        // A person's city that finishes a unit starts another of the same, whatever it is: Settlers, Diplomats and Caravans
+        //  as well as military units (civ-clone/web-renderer#690, #1813). v474.05 `CITYMGT.C` leaves the city's
+        //  `production` as it was once the unit is made, unless the city is a computer player's:
+        //
+        //  ```c
+        //  if (selected_owner != civnow && unit != -1) {
+        //      ...
+        //      city_retarget(city);
+        //  } else {
+        //      townbuf[city].shield_box = 0;
+        //  ```
+        //
+        //  A computer player's city, or one on Auto, is left to choose its own. So is a city that can no longer build the
+        //  unit, as its player would be asked. `civ1-enhanced` has a rule that supersedes this one. High, before the
+        //  completion is announced, so the announcement can tell the city carried on.
+        RuleIds_1.REPEAT_UNIT_RULE, new Priorities_1.High(), new Criterion_1.default((cityBuild, buildItem) => buildItem instanceof Unit_1.default &&
             !cityBuild.auto() &&
-            buildPreferencesRegistry.get(cityBuild.city().player()).repeat), new Effect_1.default((cityBuild, buildItem) => {
+            (0, isHuman_1.default)(cityBuild.city().player(), clientRegistry)), new Effect_1.default((cityBuild, buildItem) => {
             const UnitType = buildItem.constructor;
             if (cityBuild.building() !== null ||
                 !cityBuild.getAvailable(UnitType)) {

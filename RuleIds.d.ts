@@ -53,3 +53,15 @@ export declare const CITY_SQUARE_WORK_RULE =
  */
 export declare const DIFFICULTY_BATTLE_STRENGTH_RULE =
   'civ1-unit:unit/battle-strength/difficulty';
+/**
+ * A person's new city starts on a defender, as v474.05's first build does (`CITY.C` ~113-118): Militia, Musketeers with
+ * Gunpowder, Riflemen with Conscription (civ-clone/web-renderer#1813).
+ */
+export declare const FIRST_BUILD_DEFENDER_RULE =
+  'civ1-unit:city/created/first-build-defender';
+/**
+ * A person's city that finishes a unit starts another of the same, whatever it is, as v474.05's does (`CITYMGT.C`
+ * ~583-665, civ-clone/web-renderer#1813).
+ */
+export declare const REPEAT_UNIT_RULE =
+  'civ1-unit:city/building-complete/repeat-unit';

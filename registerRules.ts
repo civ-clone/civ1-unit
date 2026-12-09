@@ -97,7 +97,7 @@ export const register = (game: Game): void => {
     ...buildCost(),
     ...buildingComplete(
       game.cityGrowth,
-      game.buildPreferences,
+      game.clients,
       game.cities,
       game.unitImprovements,
       game.engine
@@ -105,7 +105,7 @@ export const register = (game: Game): void => {
     ...hold(game.cityGrowth, game.difficulty, game.rules),
     ...cityCreated(
       game.cityBuilds,
-      game.buildPreferences,
+      game.clients,
       game.units,
       game.rules,
       game.tileImprovements
