@@ -9,16 +9,18 @@ import {
   Trireme,
   Warrior,
 } from '../Units';
+import AIClient from '@civ-clone/core-ai-client/AIClient';
 import AdvanceRegistry from '@civ-clone/core-science/AdvanceRegistry';
 import AvailableCityBuildItemsRegistry from '@civ-clone/core-city-build/AvailableCityBuildItemsRegistry';
 import BronzeWorking from '@civ-clone/base-science-advance-bronzeworking/BronzeWorking';
-import BuildPreferencesRegistry from '@civ-clone/core-city-build/BuildPreferencesRegistry';
 import Buildable from '@civ-clone/core-city-build/Buildable';
 import BuildingComplete from '@civ-clone/core-city-build/Rules/BulidingComplete';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import CityBuildRegistry from '@civ-clone/core-city-build/CityBuildRegistry';
 import CityGrowthRegistry from '@civ-clone/core-city-growth/CityGrowthRegistry';
 import CityRegistry from '@civ-clone/core-city/CityRegistry';
+import Client from '@civ-clone/core-client/Client';
+import ClientRegistry from '@civ-clone/core-client/ClientRegistry';
 import Conscription from '@civ-clone/base-science-advance-conscription/Conscription';
 import Created from '@civ-clone/core-city/Rules/Created';
 import Engine from '@civ-clone/core-engine/Engine';
@@ -43,19 +45,21 @@ import setUpCity from '@civ-clone/civ1-city/tests/lib/setUpCity';
 import simpleRLELoader from '@civ-clone/simple-world-generator/tests/lib/simpleRLELoader';
 import traits from '../Rules/Unit/traits';
 
-// What a city chooses by itself when its player asks it to (civ-clone/web-renderer#690, #691), and a build it can no
-//  longer make (civ-clone/web-renderer#693).
-describe('build preferences', (): void => {
+// What a person's city chooses by itself, as v474.05's does (civ-clone/web-renderer#690, #691, #1813), and a build it
+//  can no longer make (civ-clone/web-renderer#693).
+describe('build rules', (): void => {
   const setUp = async (
     units: (typeof Unit)[] = [Warrior, Spearman, Musketman],
-    advances: (typeof BronzeWorking)[] = []
+    advances: (typeof BronzeWorking)[] = [],
+    // Whose city it is: a person's, a computer player's, or a player with no client yet.
+    client: 'human' | 'computer' | 'none' = 'human'
   ) => {
     const ruleRegistry = new RuleRegistry(),
       availableBuildItemsRegistry = new AvailableCityBuildItemsRegistry(),
-      buildPreferencesRegistry = new BuildPreferencesRegistry(),
       cityBuildRegistry = new CityBuildRegistry(),
       cityGrowthRegistry = new CityGrowthRegistry(),
       cityRegistry = new CityRegistry(),
+      clientRegistry = new ClientRegistry(),
       playerResearchRegistry = new PlayerResearchRegistry(),
       playerWorldRegistry = new PlayerWorldRegistry(),
       // Next to the ocean at (1, 1), for the Trireme.
@@ -88,13 +92,21 @@ describe('build preferences', (): void => {
     playerResearchRegistry.register(playerResearch);
     advances.forEach((Advance) => playerResearch.addAdvance(Advance));
 
+    if (client !== 'none') {
+      clientRegistry.register(
+        client === 'human'
+          ? new Client(city.player())
+          : new AIClient(city.player())
+      );
+    }
+
     ruleRegistry.register(
       // The Civ1 unit traits, which the rules below ask units about.
       ...traits(),
       ...build(playerResearchRegistry),
       ...buildCost(),
-      ...buildingComplete(cityGrowthRegistry, buildPreferencesRegistry),
-      ...created(cityBuildRegistry, buildPreferencesRegistry)
+      ...buildingComplete(cityGrowthRegistry, clientRegistry),
+      ...created(cityBuildRegistry, clientRegistry)
     );
 
     const complete = (UnitType: typeof Unit): void => {
@@ -105,7 +117,6 @@ describe('build preferences', (): void => {
 
     return {
       availableBuildItemsRegistry,
-      buildPreferencesRegistry,
       city,
       cityBuild,
       complete,
@@ -114,22 +125,18 @@ describe('build preferences', (): void => {
     };
   };
 
-  describe('keep building military units (civ-clone/web-renderer#690)', (): void => {
-    it('should leave the choice to the player when it is off', async (): Promise<void> => {
-      const { cityBuild, complete } = await setUp();
-
-      complete(Warrior);
-
-      expect(cityBuild.building()).null;
-      expect(cityBuild.cleared()).eql({ reason: 'completed', item: Warrior });
-    });
-
-    [Warrior, Trireme].forEach((UnitType) =>
-      it(`should build another ${UnitType.name} when it is on`, async (): Promise<void> => {
-        const { buildPreferencesRegistry, city, cityBuild, complete } =
-          await setUp([Warrior, Trireme], [MapMaking]);
-
-        buildPreferencesRegistry.set(city.player(), { repeat: true });
+  describe("a person's city builds another of the same (civ-clone/web-renderer#690, #1813)", (): void => {
+    (
+      [
+        [Warrior, []],
+        [Trireme, [MapMaking]],
+        [Settlers, []],
+        [Caravan, [Trade]],
+        [Diplomat, [Writing]],
+      ] as [typeof Unit, (typeof BronzeWorking)[]][]
+    ).forEach(([UnitType, advances]) =>
+      it(`should build another ${UnitType.name}`, async (): Promise<void> => {
+        const { cityBuild, complete } = await setUp([UnitType], advances);
 
         complete(UnitType);
 
@@ -139,27 +146,33 @@ describe('build preferences', (): void => {
       })
     );
 
-    [Settlers, Diplomat, Caravan].forEach((UnitType) =>
-      it(`should still ask after ${UnitType.name}`, async (): Promise<void> => {
-        const { buildPreferencesRegistry, city, cityBuild, complete } =
-          await setUp([UnitType], [Trade, Writing]);
+    (
+      [
+        ['a computer player', 'computer'],
+        ['a player with no client', 'none'],
+      ] as [string, 'computer' | 'none'][]
+    ).forEach(([whose, client]) =>
+      [Warrior, Settlers].forEach((UnitType) =>
+        it(`should leave ${whose}'s city to choose again after ${UnitType.name}`, async (): Promise<void> => {
+          const { cityBuild, complete } = await setUp(
+            [Warrior, Settlers],
+            [],
+            client
+          );
 
-        buildPreferencesRegistry.set(city.player(), { repeat: true });
+          complete(UnitType);
 
-        complete(UnitType);
-
-        expect(cityBuild.building()).null;
-      })
+          expect(cityBuild.building()).null;
+          expect(cityBuild.cleared()).eql({
+            reason: 'completed',
+            item: UnitType,
+          });
+        })
+      )
     );
 
     it('should already be building the next when civ1-city announces the last, so it can go unannounced', async (): Promise<void> => {
-      const {
-          buildPreferencesRegistry,
-          city,
-          cityBuild,
-          complete,
-          ruleRegistry,
-        } = await setUp(),
+      const { cityBuild, complete, ruleRegistry } = await setUp(),
         engine = new Engine(),
         buildingAtAnnouncement: unknown[] = [];
 
@@ -175,18 +188,14 @@ describe('build preferences', (): void => {
         buildingAtAnnouncement.push(announced.building()?.item() ?? null);
       });
 
-      buildPreferencesRegistry.set(city.player(), { repeat: true });
-
       complete(Warrior);
 
       expect(buildingAtAnnouncement).eql([Warrior]);
     });
 
     it('should leave a city on Auto to choose for itself', async (): Promise<void> => {
-      const { buildPreferencesRegistry, city, cityBuild, complete } =
-        await setUp();
+      const { cityBuild, complete } = await setUp();
 
-      buildPreferencesRegistry.set(city.player(), { repeat: true });
       cityBuild.setAuto(true);
 
       complete(Warrior);
@@ -195,14 +204,8 @@ describe('build preferences', (): void => {
     });
 
     it('should leave the choice to the player once the unit can no longer be built', async (): Promise<void> => {
-      const {
-        availableBuildItemsRegistry,
-        buildPreferencesRegistry,
-        city,
-        cityBuild,
-      } = await setUp();
+      const { availableBuildItemsRegistry, cityBuild } = await setUp();
 
-      buildPreferencesRegistry.set(city.player(), { repeat: true });
       cityBuild.build(Warrior as unknown as typeof Buildable);
       availableBuildItemsRegistry.unregister(
         Warrior as unknown as typeof Buildable
@@ -217,12 +220,8 @@ describe('build preferences', (): void => {
     // The queue is the player's own order for this city, so it comes before the standing one
     //  (civ-clone/web-renderer#774, #877).
     it('should build what is queued next, not another of the same', async (): Promise<void> => {
-      const { buildPreferencesRegistry, city, cityBuild } = await setUp(
-        [Warrior, Trireme],
-        [MapMaking]
-      );
+      const { cityBuild } = await setUp([Warrior, Trireme], [MapMaking]);
 
-      buildPreferencesRegistry.set(city.player(), { repeat: true });
       cityBuild.build(Warrior as unknown as typeof Buildable);
       cityBuild.enqueue(Trireme as unknown as typeof Buildable);
       cityBuild.add(new Production(cityBuild.remaining()));
@@ -233,12 +232,8 @@ describe('build preferences', (): void => {
     });
 
     it('should build another of the same once the queue is empty', async (): Promise<void> => {
-      const { buildPreferencesRegistry, city, cityBuild } = await setUp(
-        [Warrior, Trireme],
-        [MapMaking]
-      );
+      const { cityBuild } = await setUp([Warrior, Trireme], [MapMaking]);
 
-      buildPreferencesRegistry.set(city.player(), { repeat: true });
       cityBuild.build(Warrior as unknown as typeof Buildable);
       cityBuild.enqueue(Trireme as unknown as typeof Buildable);
 
@@ -253,14 +248,11 @@ describe('build preferences', (): void => {
     });
 
     it('should build another of the same when nothing queued can be built any more, and still say what was dropped', async (): Promise<void> => {
-      const {
-        availableBuildItemsRegistry,
-        buildPreferencesRegistry,
-        city,
-        cityBuild,
-      } = await setUp([Warrior, Trireme], [MapMaking]);
+      const { availableBuildItemsRegistry, cityBuild } = await setUp(
+        [Warrior, Trireme],
+        [MapMaking]
+      );
 
-      buildPreferencesRegistry.set(city.player(), { repeat: true });
       cityBuild.build(Warrior as unknown as typeof Buildable);
       cityBuild.enqueue(Trireme as unknown as typeof Buildable);
       availableBuildItemsRegistry.unregister(
@@ -275,7 +267,7 @@ describe('build preferences', (): void => {
     });
   });
 
-  describe('new cities build a defender (civ-clone/web-renderer#691)', (): void => {
+  describe("a person's new city starts on a defender (civ-clone/web-renderer#691, #1813)", (): void => {
     const units = [
       Warrior,
       Spearman,
@@ -285,45 +277,61 @@ describe('build preferences', (): void => {
       Settlers,
     ];
 
+    // As v474.05's `CITY.C`: Militia, Musketeers with Gunpowder, Riflemen with Conscription, and nothing better.
     (
       [
         [[], Warrior],
-        [[BronzeWorking], Spearman],
+        [[BronzeWorking], Warrior],
         [[BronzeWorking, Gunpowder], Musketman],
         [[Gunpowder, Conscription], Rifleman],
-        [[Gunpowder, Conscription, LaborUnion], MechanizedInfantry],
+        [[Gunpowder, Conscription, LaborUnion], Rifleman],
       ] as [(typeof BronzeWorking)[], typeof Unit][]
     ).forEach(([advances, Expected]) =>
       it(`should start on ${Expected.name} knowing ${
         advances.map((Advance) => Advance.name).join(', ') || 'nothing'
       }`, async (): Promise<void> => {
-        const { buildPreferencesRegistry, city, cityBuild, ruleRegistry } =
-          await setUp(units, advances);
+        const { city, cityBuild, ruleRegistry } = await setUp(units, advances);
 
-        buildPreferencesRegistry.set(city.player(), { firstBuild: true });
         ruleRegistry.process(Created, city);
 
         expect(cityBuild.building()!.item()).equal(Expected);
       })
     );
 
-    it('should leave the choice to the player when it is off', async (): Promise<void> => {
-      const { city, cityBuild, ruleRegistry } = await setUp(units);
+    (
+      [
+        ['a computer player', 'computer'],
+        ['a player with no client', 'none'],
+      ] as [string, 'computer' | 'none'][]
+    ).forEach(([whose, client]) =>
+      it(`should leave ${whose}'s new city to its own choice`, async (): Promise<void> => {
+        const { city, cityBuild, ruleRegistry } = await setUp(
+          units,
+          [],
+          client
+        );
 
-      ruleRegistry.process(Created, city);
+        ruleRegistry.process(Created, city);
 
-      expect(cityBuild.building()).null;
-    });
+        expect(cityBuild.building()).null;
+      })
+    );
 
     it('should not replace a build the ruleset has already chosen', async (): Promise<void> => {
-      const { buildPreferencesRegistry, city, cityBuild, ruleRegistry } =
-        await setUp(units);
+      const { city, cityBuild, ruleRegistry } = await setUp(units);
 
-      buildPreferencesRegistry.set(city.player(), { firstBuild: true });
       cityBuild.build(Settlers as unknown as typeof Buildable);
       ruleRegistry.process(Created, city);
 
       expect(cityBuild.building()!.item()).equal(Settlers);
+    });
+
+    it('should leave the choice to the player when no defender can be built', async (): Promise<void> => {
+      const { city, cityBuild, ruleRegistry } = await setUp([Settlers]);
+
+      ruleRegistry.process(Created, city);
+
+      expect(cityBuild.building()).null;
     });
   });
 

@@ -5,7 +5,6 @@ import {
   Road,
 } from '@civ-clone/civ1-world/TileImprovements';
 import BuildOnCitySquare from '../Rules/BuildOnCitySquare';
-import BuildPreferencesRegistry from '@civ-clone/core-city-build/BuildPreferencesRegistry';
 import BuildingFortress from '@civ-clone/base-unit-action-build-fortress/Rules/BuildingFortress';
 import BuildingIrrigation from '@civ-clone/base-unit-action-build-irrigation/Rules/BuildingIrrigation';
 import BuildingRoad from '@civ-clone/base-unit-action-build-road/Rules/BuildingRoad';
@@ -13,6 +12,7 @@ import BuildingRailroad from '@civ-clone/base-unit-action-build-railroad/Rules/B
 import Busy from '@civ-clone/core-unit/Rules/Busy';
 import City from '@civ-clone/core-city/City';
 import CityBuildRegistry from '@civ-clone/core-city-build/CityBuildRegistry';
+import ClientRegistry from '@civ-clone/core-client/ClientRegistry';
 import Created from '@civ-clone/core-city/Rules/Created';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -45,7 +45,7 @@ describe('city:created city-square work', (): void => {
     ruleRegistry.register(
       ...created(
         new CityBuildRegistry(),
-        new BuildPreferencesRegistry(),
+        new ClientRegistry(),
         unitRegistry,
         ruleRegistry,
         tileImprovementRegistry

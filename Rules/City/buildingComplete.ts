@@ -1,8 +1,4 @@
 import {
-  BuildPreferencesRegistry,
-  instance as buildPreferencesRegistryInstance,
-} from '@civ-clone/core-city-build/BuildPreferencesRegistry';
-import {
   CityGrowthRegistry,
   instance as cityGrowthRegistryInstance,
 } from '@civ-clone/core-city-growth/CityGrowthRegistry';
@@ -11,12 +7,16 @@ import {
   instance as cityRegistryInstance,
 } from '@civ-clone/core-city/CityRegistry';
 import {
+  ClientRegistry,
+  instance as clientRegistryInstance,
+} from '@civ-clone/core-client/ClientRegistry';
+import {
   Engine,
   instance as engineInstance,
 } from '@civ-clone/core-engine/Engine';
 import { Caravan, Diplomat, Settlers } from '../../Units';
+import { REPEAT_UNIT_RULE, SETTLERS_SHRINK_CITY_RULE } from '../../RuleIds';
 import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
-import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
 import { Veteran } from '../../UnitImprovements';
 import {
   UnitImprovementRegistry,
@@ -28,9 +28,9 @@ import Criterion from '@civ-clone/core-rule/Criterion';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import Effect from '@civ-clone/core-rule/Effect';
 import { High } from '@civ-clone/core-rule/Priorities';
-import { SETTLERS_SHRINK_CITY_RULE } from '../../RuleIds';
 import Unit from '@civ-clone/core-unit/Unit';
 import homeCity from '../../lib/homeCity';
+import isHuman from '@civ-clone/civ1-difficulty/isHuman';
 
 /**
  * The units a player who keeps building military units is still asked about (civ-clone/web-renderer#690).
@@ -46,13 +46,13 @@ const foundsCities = (buildItem: BuildableInstance): boolean =>
 
 export const getRules: (
   cityGrowthRegistry?: CityGrowthRegistry,
-  buildPreferencesRegistry?: BuildPreferencesRegistry,
+  clientRegistry?: ClientRegistry,
   cityRegistry?: CityRegistry,
   unitImprovementRegistry?: UnitImprovementRegistry,
   engine?: Engine
 ) => BuildingComplete[] = (
   cityGrowthRegistry: CityGrowthRegistry = cityGrowthRegistryInstance,
-  buildPreferencesRegistry: BuildPreferencesRegistry = buildPreferencesRegistryInstance,
+  clientRegistry: ClientRegistry = clientRegistryInstance,
   cityRegistry: CityRegistry = cityRegistryInstance,
   unitImprovementRegistry: UnitImprovementRegistry = unitImprovementRegistryInstance,
   engine: Engine = engineInstance
@@ -122,18 +122,28 @@ export const getRules: (
 
   return [
     new BuildingComplete(
-      // A player who keeps building military units gets another of the same, without being asked (civ-clone/web-renderer#690),
-      //  unless the city can no longer build it, when it is left to them, as in Civ1. Not Civ1's: it asks after every
-      //  unit. Before the completion is announced, so the announcement can tell the city carried on.
-      'civ1-unit:city/building-complete/repeat-military-unit',
+      // A person's city that finishes a unit starts another of the same, whatever it is: Settlers, Diplomats and Caravans
+      //  as well as military units (civ-clone/web-renderer#690, #1813). v474.05 `CITYMGT.C` leaves the city's
+      //  `production` as it was once the unit is made, unless the city is a computer player's:
+      //
+      //  ```c
+      //  if (selected_owner != civnow && unit != -1) {
+      //      ...
+      //      city_retarget(city);
+      //  } else {
+      //      townbuf[city].shield_box = 0;
+      //  ```
+      //
+      //  A computer player's city, or one on Auto, is left to choose its own. So is a city that can no longer build the
+      //  unit, as its player would be asked. `civ1-enhanced` has a rule that supersedes this one. High, before the
+      //  completion is announced, so the announcement can tell the city carried on.
+      REPEAT_UNIT_RULE,
       new High(),
       new Criterion(
         (cityBuild: CityBuild, buildItem: BuildableInstance): boolean =>
           buildItem instanceof Unit &&
-          !buildItem.hasTrait(NonCombatant) &&
-          !buildItem.hasTrait(FoundsCities) &&
           !cityBuild.auto() &&
-          buildPreferencesRegistry.get(cityBuild.city().player()).repeat
+          isHuman(cityBuild.city().player(), clientRegistry)
       ),
       new Effect((cityBuild: CityBuild, buildItem: BuildableInstance): void => {
         const UnitType = buildItem.constructor as typeof Unit;
