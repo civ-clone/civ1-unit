@@ -60,7 +60,8 @@ import isHuman from '@civ-clone/civ1-difficulty/isHuman';
 //  ```
 //
 //  Advance 34 is Gunpowder and 64 Conscription. Gunpowder makes the Warrior obsolete and Conscription the Musketman
-//  (`Requirements`), so only one of these can be built at a time, as there.
+//  (`Requirements`), so while units go obsolete (`OBSOLESCENCE`) only one of these can be built at a time, as there.
+//  Without that, the best of them is taken, as v474.05's last assignment is.
 export const defenders: (typeof Unit)[] = [Rifleman, Musketman, Warrior];
 
 export { CITY_SQUARE_WORK_RULE, FIRST_BUILD_DEFENDER_RULE };

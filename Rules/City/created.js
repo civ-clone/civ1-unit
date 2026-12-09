@@ -36,7 +36,8 @@ const isHuman_1 = require("@civ-clone/civ1-difficulty/isHuman");
 //  ```
 //
 //  Advance 34 is Gunpowder and 64 Conscription. Gunpowder makes the Warrior obsolete and Conscription the Musketman
-//  (`Requirements`), so only one of these can be built at a time, as there.
+//  (`Requirements`), so while units go obsolete (`OBSOLESCENCE`) only one of these can be built at a time, as there.
+//  Without that, the best of them is taken, as v474.05's last assignment is.
 exports.defenders = [Units_1.Rifleman, Units_1.Musketman, Units_1.Warrior];
 // The improvement each terrain job builds, by the `Busy` rule its Settlers are given.
 const jobs = [
