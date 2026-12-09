@@ -143,18 +143,24 @@ export const getRules: (
     new Criterion((city: City): boolean =>
       isHuman(city.player(), clientRegistry)
     ),
-    // Only a city that has a build: a ruleset without one (a test's, say) gives it nothing to choose.
-    new Criterion(
-      (city: City): boolean =>
-        cityBuildRegistry.filter((cityBuild) => cityBuild.city() === city)
-          .length > 0
-    ),
     new Effect((city: City): void => {
-      const cityBuild = cityBuildRegistry.getByCity(city),
-        available = cityBuild.available().map((buildItem) => buildItem.item()),
+      // Looked for here, not in a criterion: every `Created` rule's criteria are checked before any effect runs, so
+      //  the build the ruleset registers in its own `Created` rule (civ1-city's `register-city-build`) isn't there
+      //  yet when they are. A ruleset without one (a test's, say) gives the city nothing to choose.
+      const [cityBuild] = cityBuildRegistry.filter(
+        (cityBuild) => cityBuild.city() === city
+      );
+
+      if (!cityBuild || cityBuild.building() !== null) {
+        return;
+      }
+
+      const available = cityBuild
+          .available()
+          .map((buildItem) => buildItem.item()),
         defender = defenders.find((UnitType) => available.includes(UnitType));
 
-      if (cityBuild.building() !== null || !defender) {
+      if (!defender) {
         return;
       }
 

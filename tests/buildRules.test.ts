@@ -39,6 +39,7 @@ import build from '../Rules/City/build';
 import buildCost from '../Rules/City/buildCost';
 import buildingComplete from '../Rules/City/buildingComplete';
 import cityBuildingComplete from '@civ-clone/civ1-city/Rules/City/building-complete';
+import cityCreated from '@civ-clone/civ1-city/Rules/City/created';
 import created from '../Rules/City/created';
 import { expect } from 'chai';
 import setUpCity from '@civ-clone/civ1-city/tests/lib/setUpCity';
@@ -119,6 +120,10 @@ describe('build rules', (): void => {
       availableBuildItemsRegistry,
       city,
       cityBuild,
+      cityBuildRegistry,
+      cityGrowthRegistry,
+      cityRegistry,
+      playerWorldRegistry,
       complete,
       playerResearch,
       ruleRegistry,
@@ -316,6 +321,43 @@ describe('build rules', (): void => {
         expect(cityBuild.building()).null;
       })
     );
+
+    // As in play: civ1-city registers the city's build in a `Created` rule of its own, and every `Created` rule's
+    //  criteria are checked before any of them runs, so this one can't ask for the build in a criterion.
+    it("should start on a defender when the city's build is registered by civ1-city's own Created rules", async (): Promise<void> => {
+      const {
+        availableBuildItemsRegistry,
+        city,
+        cityBuild,
+        cityBuildRegistry,
+        cityGrowthRegistry,
+        cityRegistry,
+        playerWorldRegistry,
+        ruleRegistry,
+      } = await setUp(units);
+
+      // civ1-city's rules register the city's build and growth themselves.
+      cityBuildRegistry.unregister(cityBuild);
+      cityGrowthRegistry.unregister(cityGrowthRegistry.getByCity(city));
+
+      ruleRegistry.register(
+        ...cityCreated(
+          undefined,
+          cityBuildRegistry,
+          cityGrowthRegistry,
+          cityRegistry,
+          playerWorldRegistry,
+          ruleRegistry,
+          availableBuildItemsRegistry
+        )
+      );
+
+      ruleRegistry.process(Created, city);
+
+      expect(cityBuildRegistry.getByCity(city).building()!.item()).equal(
+        Warrior
+      );
+    });
 
     it('should not replace a build the ruleset has already chosen', async (): Promise<void> => {
       const { city, cityBuild, ruleRegistry } = await setUp(units);
