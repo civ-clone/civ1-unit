@@ -35,8 +35,8 @@ import isHuman from '@civ-clone/civ1-difficulty/isHuman';
 /**
  * The units a player who keeps building military units is still asked about (civ-clone/web-renderer#690).
  *
- * @deprecated The rule asks for `NonCombatant` or `FoundsCities` (`Rules/Unit/traits`), which these are in Civ1. Kept
- *  for one release.
+ * @deprecated No rule reads it: a person's city now repeats any unit, these as well (`REPEAT_UNIT_RULE`,
+ *  civ-clone/web-renderer#1813). Kept for one release.
  */
 export const notRepeated = [Caravan, Diplomat, Settlers];
 
