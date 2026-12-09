@@ -11,6 +11,7 @@ import {
 } from '../Units';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import AdvanceRegistry from '@civ-clone/core-science/AdvanceRegistry';
+import AvailableSpecialistRegistry from '@civ-clone/core-city/AvailableSpecialistRegistry';
 import AvailableCityBuildItemsRegistry from '@civ-clone/core-city-build/AvailableCityBuildItemsRegistry';
 import BronzeWorking from '@civ-clone/base-science-advance-bronzeworking/BronzeWorking';
 import Buildable from '@civ-clone/core-city-build/Buildable';
@@ -32,6 +33,9 @@ import PlayerResearchRegistry from '@civ-clone/core-science/PlayerResearchRegist
 import PlayerWorldRegistry from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { Production } from '@civ-clone/civ1-world/Yields';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import SpecialistRegistry from '@civ-clone/core-city/SpecialistRegistry';
+import TileImprovementRegistry from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
+import WorkedTileRegistry from '@civ-clone/core-city/WorkedTileRegistry';
 import Trade from '@civ-clone/base-science-advance-trade/Trade';
 import Unit from '@civ-clone/core-unit/Unit';
 import Writing from '@civ-clone/base-science-advance-writing/Writing';
@@ -39,6 +43,7 @@ import build from '../Rules/City/build';
 import buildCost from '../Rules/City/buildCost';
 import buildingComplete from '../Rules/City/buildingComplete';
 import cityBuildingComplete from '@civ-clone/civ1-city/Rules/City/building-complete';
+import cityCreated from '@civ-clone/civ1-city/Rules/City/created';
 import created from '../Rules/City/created';
 import { expect } from 'chai';
 import setUpCity from '@civ-clone/civ1-city/tests/lib/setUpCity';
@@ -119,6 +124,10 @@ describe('build rules', (): void => {
       availableBuildItemsRegistry,
       city,
       cityBuild,
+      cityBuildRegistry,
+      cityGrowthRegistry,
+      cityRegistry,
+      playerWorldRegistry,
       complete,
       playerResearch,
       ruleRegistry,
@@ -316,6 +325,48 @@ describe('build rules', (): void => {
         expect(cityBuild.building()).null;
       })
     );
+
+    // As in play: civ1-city registers the city's build in a `Created` rule of its own, and every `Created` rule's
+    //  criteria are checked before any of them runs, so this one can't ask for the build in a criterion.
+    it("should start on a defender when the city's build is registered by civ1-city's own Created rules", async (): Promise<void> => {
+      const {
+        availableBuildItemsRegistry,
+        city,
+        cityBuild,
+        cityBuildRegistry,
+        cityGrowthRegistry,
+        cityRegistry,
+        playerWorldRegistry,
+        ruleRegistry,
+      } = await setUp(units);
+
+      // civ1-city's rules register the city's build and growth themselves.
+      cityBuildRegistry.unregister(cityBuild);
+      cityGrowthRegistry.unregister(cityGrowthRegistry.getByCity(city));
+
+      ruleRegistry.register(
+        // Each registry its own, so nothing is left in the shared ones for the tests that follow.
+        ...cityCreated(
+          new TileImprovementRegistry(),
+          cityBuildRegistry,
+          cityGrowthRegistry,
+          cityRegistry,
+          playerWorldRegistry,
+          ruleRegistry,
+          availableBuildItemsRegistry,
+          new Engine(),
+          new WorkedTileRegistry(),
+          new SpecialistRegistry(),
+          new AvailableSpecialistRegistry()
+        )
+      );
+
+      ruleRegistry.process(Created, city);
+
+      expect(cityBuildRegistry.getByCity(city).building()!.item()).equal(
+        Warrior
+      );
+    });
 
     it('should not replace a build the ruleset has already chosen', async (): Promise<void> => {
       const { city, cityBuild, ruleRegistry } = await setUp(units);
