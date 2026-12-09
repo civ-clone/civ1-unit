@@ -11,6 +11,7 @@ import {
 } from '../Units';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import AdvanceRegistry from '@civ-clone/core-science/AdvanceRegistry';
+import AvailableSpecialistRegistry from '@civ-clone/core-city/AvailableSpecialistRegistry';
 import AvailableCityBuildItemsRegistry from '@civ-clone/core-city-build/AvailableCityBuildItemsRegistry';
 import BronzeWorking from '@civ-clone/base-science-advance-bronzeworking/BronzeWorking';
 import Buildable from '@civ-clone/core-city-build/Buildable';
@@ -32,6 +33,9 @@ import PlayerResearchRegistry from '@civ-clone/core-science/PlayerResearchRegist
 import PlayerWorldRegistry from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { Production } from '@civ-clone/civ1-world/Yields';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import SpecialistRegistry from '@civ-clone/core-city/SpecialistRegistry';
+import TileImprovementRegistry from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
+import WorkedTileRegistry from '@civ-clone/core-city/WorkedTileRegistry';
 import Trade from '@civ-clone/base-science-advance-trade/Trade';
 import Unit from '@civ-clone/core-unit/Unit';
 import Writing from '@civ-clone/base-science-advance-writing/Writing';
@@ -341,14 +345,19 @@ describe('build rules', (): void => {
       cityGrowthRegistry.unregister(cityGrowthRegistry.getByCity(city));
 
       ruleRegistry.register(
+        // Each registry its own, so nothing is left in the shared ones for the tests that follow.
         ...cityCreated(
-          undefined,
+          new TileImprovementRegistry(),
           cityBuildRegistry,
           cityGrowthRegistry,
           cityRegistry,
           playerWorldRegistry,
           ruleRegistry,
-          availableBuildItemsRegistry
+          availableBuildItemsRegistry,
+          new Engine(),
+          new WorkedTileRegistry(),
+          new SpecialistRegistry(),
+          new AvailableSpecialistRegistry()
         )
       );
 
