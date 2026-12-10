@@ -206,6 +206,7 @@ import {
   hasNoEmbassy as buildHasNoEmbassy,
 } from '@civ-clone/base-unit-action-rules/lib/criteria/diplomat';
 import domainMoveCriteria from '@civ-clone/base-unit-action-rules/lib/criteria/move';
+import { canEnterCriterion } from '@civ-clone/core-unit/Rules/CanEnter';
 import landing from '@civ-clone/base-unit-action-rules/lib/criteria/landing';
 import nuclearCriteria from '@civ-clone/base-unit-action-rules/lib/criteria/nuclear';
 import partnerCriteria from '@civ-clone/base-unit-action-rules/lib/criteria/partners';
@@ -339,6 +340,7 @@ export const getRules = (
     // Diplomats and Caravans never take a city: their own actions are what they can do to a foreign city.
     captureCityCriteria = buildCaptureCityCriteria({
       cityRegistry,
+      ruleRegistry,
       unitRegistry,
     });
 
@@ -453,7 +455,7 @@ export const getRules = (
     // This is analogous to the original Civilization unit adjacency rules.
     // You may only move your `Unit` to the `Tile` if...
     moveCriteria = domainMoveCriteria(
-      { cityRegistry, unitRegistry },
+      { cityRegistry, ruleRegistry, unitRegistry },
       zoneOfControl(unitRegistry, {
         exemptMovers: [
           // ...it's not a `LandUnit` (`Air`, and `Naval` `Unit`s can ignore adjacency `Rule`s)...
@@ -502,6 +504,7 @@ export const getRules = (
       automateCriteria,
     } = orders({ cityRegistry, ruleRegistry, unitImprovementRegistry }),
     { embarkCriteria, disembarkCriteria, unloadCriteria } = transport({
+      ruleRegistry,
       transportRegistry,
       unitRegistry,
     }),
@@ -759,6 +762,8 @@ export const getRules = (
                 (tileUnit: Unit): boolean => tileUnit.player() === unit.player()
               )
           ),
+          // An add-on's `CanEnter` rules can keep it off the square, as they do a move.
+          canEnterCriterion(ruleRegistry),
         ],
         effect: (unit: Unit, to: Tile, from: Tile = unit.tile()): UnitAction =>
           new LandAircraft(
