@@ -58,6 +58,7 @@ const domain_1 = require("@civ-clone/base-unit-action-rules/lib/criteria/domain"
 const pillage_1 = require("@civ-clone/base-unit-action-rules/lib/criteria/pillage");
 const diplomat_1 = require("@civ-clone/base-unit-action-rules/lib/criteria/diplomat");
 const move_1 = require("@civ-clone/base-unit-action-rules/lib/criteria/move");
+const CanEnter_1 = require("@civ-clone/core-unit/Rules/CanEnter");
 const landing_1 = require("@civ-clone/base-unit-action-rules/lib/criteria/landing");
 const nuclear_1 = require("@civ-clone/base-unit-action-rules/lib/criteria/nuclear");
 const partners_1 = require("@civ-clone/base-unit-action-rules/lib/criteria/partners");
@@ -128,6 +129,7 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
     // Diplomats and Caravans never take a city: their own actions are what they can do to a foreign city.
     captureCityCriteria = (0, attack_1.captureCityCriteria)({
         cityRegistry,
+        ruleRegistry,
         unitRegistry,
     });
     // The players a Nuclear unit would attack on `to`: those with a unit there, and the owner of a city there. In
@@ -182,7 +184,7 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
     notInCity = new Criterion_1.default((unit, to) => cityRegistry.getByTile(to) === null), 
     // This is analogous to the original Civilization unit adjacency rules.
     // You may only move your `Unit` to the `Tile` if...
-    moveCriteria = (0, move_1.default)({ cityRegistry, unitRegistry }, (0, zoneOfControl_1.default)(unitRegistry, {
+    moveCriteria = (0, move_1.default)({ cityRegistry, ruleRegistry, unitRegistry }, (0, zoneOfControl_1.default)(unitRegistry, {
         exemptMovers: [
             // ...it's not a `LandUnit` (`Air`, and `Naval` `Unit`s can ignore adjacency `Rule`s)...
             (unit, to, from) => !(0, traits_1.isA)(unit, Types_1.Land),
@@ -207,6 +209,7 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
     }));
     // Terrain work, boarding and leaving transports, and the orders a unit is given on its own tile.
     const { fortifyCriteria, sleepCriteria, activateCriteria, disbandCriteria, noOrdersCriteria, foundCityCriteria, joinCityCriteria, setHomeCityCriteria, exploreCriteria, automateCriteria, } = (0, orders_1.default)({ cityRegistry, ruleRegistry, unitImprovementRegistry }), { embarkCriteria, disembarkCriteria, unloadCriteria } = (0, transport_1.default)({
+        ruleRegistry,
         transportRegistry,
         unitRegistry,
     }), 
@@ -318,6 +321,8 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
                 new Criterion_1.default((unit, to) => unitRegistry
                     .getByTile(to)
                     .every((tileUnit) => tileUnit.player() === unit.player())),
+                // An add-on's `CanEnter` rules can keep it off the square, as they do a move.
+                (0, CanEnter_1.canEnterCriterion)(ruleRegistry),
             ],
             effect: (unit, to, from = unit.tile()) => new Actions_1.LandAircraft(from, to, unit, 
             // A city with a Carrier in it: land in the city.

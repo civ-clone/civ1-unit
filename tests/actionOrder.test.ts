@@ -9,12 +9,14 @@ import AdvanceRegistry from '@civ-clone/core-science/AdvanceRegistry';
 import AvailableGovernmentRegistry from '@civ-clone/core-government/AvailableGovernmentRegistry';
 import AvailableCityBuildItemsRegistry from '@civ-clone/core-city-build/AvailableCityBuildItemsRegistry';
 import Advance from '@civ-clone/core-science/Advance';
+import CanEnter from '@civ-clone/core-unit/Rules/CanEnter';
 import Carries from '@civ-clone/base-unit-trait-carries/Carries';
 import BasePathFinder from '@civ-clone/simple-world-path/BasePathFinder';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import Criterion from '@civ-clone/core-rule/Criterion';
+import Effect from '@civ-clone/core-rule/Effect';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Game } from '@civ-clone/core-game/Game';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
@@ -621,7 +623,79 @@ describe('unit actions', function (): void {
     //  attack and sneak-attack ask whether a land unit is aboard at sea, and disembark whether another player's units
     //  or city are on the square (civ-clone/web-renderer#1606). 142685 since capture-city asks whether the peace has
     //  expired through a criterion of its own, which lets a unit aboard at sea through, and sneak-capture-city whether
-    //  the unit is aboard at sea (civ-clone/web-renderer#1619).
-    expect(count).to.equal(142685);
+    //  the unit is aboard at sea (civ-clone/web-renderer#1619). 143027 since every action that puts a unit on the
+    //  square (move, its sneak and abort forms, capture-city, land-aircraft, embark, disembark) asks core-unit's
+    //  `CanEnter` rules last, in the cells where their earlier criteria hold.
+    expect(count).to.equal(143027);
+  });
+});
+
+// civ-clone/web-renderer: an add-on's `CanEnter` rules (core-unit) keep a unit off a square whatever the ruleset says.
+//  With one refusing the target square of every cell, no action that would leave the unit there (or route it there) is
+//  offered, and every other action still is.
+describe('unit actions onto a square no unit may enter', function (): void {
+  this.timeout(60000);
+
+  const entering = [
+    'AbortMove',
+    'CaptureCity',
+    'Disembark',
+    'Embark',
+    'GoTo',
+    'LandAircraft',
+    'Move',
+    'RoadTo',
+    'SneakCaptureCity',
+    'SneakMove',
+  ];
+
+  it('offers none that enters it, and all the others', async (): Promise<void> => {
+    let refused = 0;
+
+    for (const UnitType of UnitTypes) {
+      for (const scenario of scenarios) {
+        const cell = await setUp(scenario, UnitType),
+          before = offered(cell);
+
+        cell.game.rules.register(
+          new CanEnter(
+            new Criterion((unit: Unit, to: Tile): boolean => to === cell.to),
+            new Effect((): boolean => false)
+          )
+        );
+
+        const after = offered(cell),
+          label = `${UnitType.name} in "${scenario.name}"`;
+
+        expect(
+          after.filter((name: string): boolean => entering.includes(name)),
+          label
+        ).to.eql(
+          cell.to === cell.from
+            ? before.filter((name: string): boolean => entering.includes(name))
+            : []
+        );
+        expect(
+          after.filter((name: string): boolean => name !== 'Overruled'),
+          label
+        ).to.eql(
+          before.filter(
+            (name: string): boolean =>
+              name !== 'Overruled' &&
+              (cell.to === cell.from || !entering.includes(name))
+          )
+        );
+
+        if (
+          before.some((name: string): boolean => entering.includes(name)) &&
+          cell.to !== cell.from
+        ) {
+          refused++;
+        }
+      }
+    }
+
+    // The cells it was tried on: it refused something in many of them.
+    expect(refused).to.above(100);
   });
 });
