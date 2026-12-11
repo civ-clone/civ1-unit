@@ -210,6 +210,35 @@ describe('pickup', (): void => {
     });
   });
 
+  it('should put ashore the cargo given orders in port before taking on the units sleeping there', async (): Promise<void> => {
+    const { addCity, create, sail, transportRegistry, unitRegistry } =
+        await setUp(),
+      trireme = create(Trireme, 2),
+      garrison = [create(Warrior, 2), create(Warrior, 2)],
+      sleepers = [create(Warrior, 2), create(Warrior, 2)],
+      city = addCity(2);
+
+    // A full ship brings in the garrison, woken there and fortified, and two others are put to sleep to sail.
+    garrison.forEach((unit: Unit): void => {
+      trireme.stow(unit, unit.tile());
+      unit.setBusy(new Busy());
+    });
+    sleepers.forEach((unit: Unit): void =>
+      unit.setBusy(sleeping(unit, unitRegistry))
+    );
+
+    sail(trireme, 3);
+
+    sleepers.forEach((unit: Unit): void => {
+      expect(unit.tile() === trireme.tile()).true;
+      expect(trireme.cargo().includes(unit)).true;
+    });
+    garrison.forEach((unit: Unit): void => {
+      expect(unit.tile() === city.tile()).true;
+      expect(transportRegistry.hasUnit(unit)).false;
+    });
+  });
+
   it('should take no more sleeping units than it can carry when it leaves a city', async (): Promise<void> => {
     const { addCity, create, sail, unitRegistry } = await setUp(),
       trireme = create(Trireme, 2),

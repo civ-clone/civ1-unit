@@ -114,8 +114,8 @@ export const getRules = (
     ),
     new Moved(
       // A transport leaving one of its player's cities takes only the units sentried aboard (`Stowed`, or `Sleeping`
-      // as `moved/collect-sleeping` reads it), as in Civ1: the rest have orders of their own there, or none yet, and
-      // stay behind (civ-clone/web-renderer#553). At sea, all of its cargo goes with it. So does an aircraft aboard a
+      // as `moved/collect-sleeping` reads it), and the units sleeping in the city that it has room for, as in Civ1:
+      // the rest have orders of their own there, or none yet, and stay behind (civ-clone/web-renderer#553, #1937). At sea, all of its cargo goes with it. So does an aircraft aboard a
       // Carrier, awake or not: one aboard has no orders but to take off, which leaves it (`moved/take-off`).
       'civ1-unit:unit/moved/move-cargo',
       new Criterion((unit: Unit): boolean => unit instanceof NavalTransport),
@@ -127,10 +127,21 @@ export const getRules = (
           leftPort =
             cityRegistry.getByTile(action.from())?.player() === unit.player();
 
-        // Leaving port, it first takes on the units sleeping there that it can carry, as in Civ1, so one put to sleep
-        //  after the transport came in (or was built there) sails too (civ-clone/web-renderer#1937). `collect-sleeping`
+        // Leaving port, the cargo given other orders there, or none yet, goes ashore first, so it doesn't take the room
+        //  of the units sleeping there. Then the transport takes on those it can carry, as in Civ1, so one put to sleep
+        //  after the transport came in (or was built there) sails too (civ-clone/web-renderer#1937): `collect-sleeping`
         //  only picks up those there when it arrives.
         if (leftPort) {
+          transport
+            .cargo()
+            .filter(
+              (cargo: Unit): boolean =>
+                !(cargo instanceof Air) &&
+                !(cargo.busy() instanceof Stowed) &&
+                !(cargo.busy() instanceof Sleeping)
+            )
+            .forEach((cargo: Unit): void => transport.unload(cargo));
+
           collect(
             transport,
             unitsToCollect(transport, action.from()).filter(
@@ -140,17 +151,6 @@ export const getRules = (
         }
 
         transport.cargo().forEach((cargo: Unit): void => {
-          if (
-            leftPort &&
-            !(cargo instanceof Air) &&
-            !(cargo.busy() instanceof Stowed) &&
-            !(cargo.busy() instanceof Sleeping)
-          ) {
-            transport.unload(cargo);
-
-            return;
-          }
-
           cargo.action(action.forUnit(cargo));
 
           // A ship that sails on at sea puts every land unit it carries back to sleep, as in v474.05 (CONTROL.C,

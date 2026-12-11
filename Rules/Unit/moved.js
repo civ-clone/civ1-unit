@@ -57,26 +57,26 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
         })),
         new Moved_1.default(
         // A transport leaving one of its player's cities takes only the units sentried aboard (`Stowed`, or `Sleeping`
-        // as `moved/collect-sleeping` reads it), as in Civ1: the rest have orders of their own there, or none yet, and
-        // stay behind (civ-clone/web-renderer#553). At sea, all of its cargo goes with it. So does an aircraft aboard a
+        // as `moved/collect-sleeping` reads it), and the units sleeping in the city that it has room for, as in Civ1:
+        // the rest have orders of their own there, or none yet, and stay behind (civ-clone/web-renderer#553, #1937). At sea, all of its cargo goes with it. So does an aircraft aboard a
         // Carrier, awake or not: one aboard has no orders but to take off, which leaves it (`moved/take-off`).
         'civ1-unit:unit/moved/move-cargo', new Criterion_1.default((unit) => unit instanceof Types_1.NavalTransport), new Criterion_1.default((unit, action) => action instanceof Actions_1.Move), new Effect_1.default((unit, action) => {
             var _a;
             const transport = unit, leftPort = ((_a = cityRegistry.getByTile(action.from())) === null || _a === void 0 ? void 0 : _a.player()) === unit.player();
-            // Leaving port, it first takes on the units sleeping there that it can carry, as in Civ1, so one put to sleep
-            //  after the transport came in (or was built there) sails too (civ-clone/web-renderer#1937). `collect-sleeping`
+            // Leaving port, the cargo given other orders there, or none yet, goes ashore first, so it doesn't take the room
+            //  of the units sleeping there. Then the transport takes on those it can carry, as in Civ1, so one put to sleep
+            //  after the transport came in (or was built there) sails too (civ-clone/web-renderer#1937): `collect-sleeping`
             //  only picks up those there when it arrives.
             if (leftPort) {
+                transport
+                    .cargo()
+                    .filter((cargo) => !(cargo instanceof Types_1.Air) &&
+                    !(cargo.busy() instanceof Stowed_1.default) &&
+                    !(cargo.busy() instanceof Sleeping_1.default))
+                    .forEach((cargo) => transport.unload(cargo));
                 collect(transport, unitsToCollect(transport, action.from()).filter((tileUnit) => tileUnit.busy() instanceof Sleeping_1.default));
             }
             transport.cargo().forEach((cargo) => {
-                if (leftPort &&
-                    !(cargo instanceof Types_1.Air) &&
-                    !(cargo.busy() instanceof Stowed_1.default) &&
-                    !(cargo.busy() instanceof Sleeping_1.default)) {
-                    transport.unload(cargo);
-                    return;
-                }
                 cargo.action(action.forUnit(cargo));
                 // A ship that sails on at sea puts every land unit it carries back to sleep, as in v474.05 (CONTROL.C,
                 //  `status |= 1`), so one woken aboard doesn't ask for orders until it's picked out again. Not into port:
