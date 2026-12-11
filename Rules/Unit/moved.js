@@ -73,7 +73,9 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
                     .filter((cargo) => !(cargo instanceof Types_1.Air) &&
                     !(cargo.busy() instanceof Stowed_1.default) &&
                     !(cargo.busy() instanceof Sleeping_1.default))
-                    .forEach((cargo) => transport.unload(cargo));
+                    .forEach((cargo) => {
+                    transport.unload(cargo);
+                });
                 collect(transport, unitsToCollect(transport, action.from()).filter((tileUnit) => tileUnit.busy() instanceof Sleeping_1.default));
             }
             transport.cargo().forEach((cargo) => {

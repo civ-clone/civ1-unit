@@ -140,7 +140,9 @@ export const getRules = (
                 !(cargo.busy() instanceof Stowed) &&
                 !(cargo.busy() instanceof Sleeping)
             )
-            .forEach((cargo: Unit): void => transport.unload(cargo));
+            .forEach((cargo: Unit): void => {
+              transport.unload(cargo);
+            });
 
           collect(
             transport,
