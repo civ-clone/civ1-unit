@@ -184,6 +184,51 @@ describe('pickup', (): void => {
     expect(awake.tile() === trireme.tile()).false;
   });
 
+  it('should take the units sleeping in a city it leaves, put to sleep after it came in (civ-clone/web-renderer#1937)', async (): Promise<void> => {
+    const { addCity, create, enemy, sail, transportRegistry, unitRegistry } =
+        await setUp(),
+      trireme = create(Trireme, 2),
+      sleeper = create(Warrior, 2),
+      awake = create(Warrior, 2),
+      enemyUnit = create(Warrior, 2, enemy),
+      city = addCity(2);
+
+    // Put to sleep with the Trireme already in port, so `collect-sleeping` never saw them.
+    [sleeper, enemyUnit].forEach((unit: Unit): void =>
+      unit.setBusy(sleeping(unit, unitRegistry))
+    );
+
+    sail(trireme, 3);
+
+    expect(sleeper.tile() === trireme.tile()).true;
+    expect(trireme.cargo().includes(sleeper)).true;
+    expect(sleeper.busy() instanceof Stowed).true;
+
+    [awake, enemyUnit].forEach((unit: Unit): void => {
+      expect(unit.tile() === city.tile()).true;
+      expect(transportRegistry.hasUnit(unit)).false;
+    });
+  });
+
+  it('should take no more sleeping units than it can carry when it leaves a city', async (): Promise<void> => {
+    const { addCity, create, sail, unitRegistry } = await setUp(),
+      trireme = create(Trireme, 2),
+      sleepers = [1, 2, 3, 4].map(() => create(Warrior, 2)),
+      city = addCity(2);
+
+    sleepers.forEach((unit: Unit): void =>
+      unit.setBusy(sleeping(unit, unitRegistry))
+    );
+
+    sail(trireme, 3);
+
+    expect(trireme.cargo().length).eq(trireme.capacity().value());
+    expect(
+      sleepers.filter((unit: Unit): boolean => unit.tile() === city.tile())
+        .length
+    ).eq(sleepers.length - trireme.capacity().value());
+  });
+
   it('should not pick up a sleeping aircraft a Trireme can not carry', async (): Promise<void> => {
     const { addCity, create, sail, unitRegistry } = await setUp(),
       trireme = create(Trireme, 1),

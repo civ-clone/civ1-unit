@@ -122,13 +122,22 @@ export const getRules = (
       new Criterion(
         (unit: Unit, action: Action): boolean => action instanceof Move
       ),
-      new Criterion((unit: Unit): boolean =>
-        (unit as NavalTransport).hasCargo()
-      ),
       new Effect((unit: Unit, action: Action): void => {
         const transport = unit as NavalTransport,
           leftPort =
             cityRegistry.getByTile(action.from())?.player() === unit.player();
+
+        // Leaving port, it first takes on the units sleeping there that it can carry, as in Civ1, so one put to sleep
+        //  after the transport came in (or was built there) sails too (civ-clone/web-renderer#1937). `collect-sleeping`
+        //  only picks up those there when it arrives.
+        if (leftPort) {
+          collect(
+            transport,
+            unitsToCollect(transport, action.from()).filter(
+              (tileUnit: Unit): boolean => tileUnit.busy() instanceof Sleeping
+            )
+          );
+        }
 
         transport.cargo().forEach((cargo: Unit): void => {
           if (

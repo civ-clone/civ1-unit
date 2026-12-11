@@ -60,9 +60,15 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
         // as `moved/collect-sleeping` reads it), as in Civ1: the rest have orders of their own there, or none yet, and
         // stay behind (civ-clone/web-renderer#553). At sea, all of its cargo goes with it. So does an aircraft aboard a
         // Carrier, awake or not: one aboard has no orders but to take off, which leaves it (`moved/take-off`).
-        'civ1-unit:unit/moved/move-cargo', new Criterion_1.default((unit) => unit instanceof Types_1.NavalTransport), new Criterion_1.default((unit, action) => action instanceof Actions_1.Move), new Criterion_1.default((unit) => unit.hasCargo()), new Effect_1.default((unit, action) => {
+        'civ1-unit:unit/moved/move-cargo', new Criterion_1.default((unit) => unit instanceof Types_1.NavalTransport), new Criterion_1.default((unit, action) => action instanceof Actions_1.Move), new Effect_1.default((unit, action) => {
             var _a;
             const transport = unit, leftPort = ((_a = cityRegistry.getByTile(action.from())) === null || _a === void 0 ? void 0 : _a.player()) === unit.player();
+            // Leaving port, it first takes on the units sleeping there that it can carry, as in Civ1, so one put to sleep
+            //  after the transport came in (or was built there) sails too (civ-clone/web-renderer#1937). `collect-sleeping`
+            //  only picks up those there when it arrives.
+            if (leftPort) {
+                collect(transport, unitsToCollect(transport, action.from()).filter((tileUnit) => tileUnit.busy() instanceof Sleeping_1.default));
+            }
             transport.cargo().forEach((cargo) => {
                 if (leftPort &&
                     !(cargo instanceof Types_1.Air) &&
