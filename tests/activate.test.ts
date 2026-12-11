@@ -23,6 +23,7 @@ import action from '../Rules/Unit/action';
 import activate from '../Rules/Unit/activate';
 import available from '@civ-clone/civ1-world/Rules/TileImprovement/available';
 import created from '../Rules/Unit/created';
+import movementCost from '../Rules/Unit/movementCost';
 import { expect } from 'chai';
 import StaticWorldGenerator from '@civ-clone/simple-world-generator/tests/lib/StaticWorldGenerator';
 import unitYield from '../Rules/Unit/yield';
@@ -55,6 +56,9 @@ describe('unit:activate', () => {
     ...activate(unitImprovementRegistry),
     ...available(playerResearchRegistry, tileImprovementRegistry),
     ...created(unitRegistry),
+    // What each order costs, so irrigation takes the turns it does in a game: with no cost rule answering, work comes
+    //  to 0 turns and core-unit ^0.1.35 finishes it at once (civ-clone/web-renderer#1892).
+    ...movementCost(tileImprovementRegistry, transportRegistry),
     ...unitYield(unitImprovementRegistry)
   );
 
