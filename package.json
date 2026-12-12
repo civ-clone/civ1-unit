@@ -65,7 +65,7 @@
     "@civ-clone/base-science-advance-trade": "^0.1.0",
     "@civ-clone/base-science-advance-writing": "^0.1.0",
     "@civ-clone/base-terrain-properties": "^0.1.0",
-    "@civ-clone/base-unit-action-rules": "^0.1.7",
+    "@civ-clone/base-unit-action-rules": "^0.1.9",
     "@civ-clone/base-unit-action-attack": "^0.1.11",
     "@civ-clone/base-unit-action-bribe-unit": "^0.1.0",
     "@civ-clone/base-unit-action-build-fortress": "^0.1.1",
@@ -91,7 +91,7 @@
     "@civ-clone/base-unit-action-sleep": "^0.1.5",
     "@civ-clone/base-unit-action-steal-technology": "^0.1.1",
     "@civ-clone/base-unit-agent": "^0.1.0",
-    "@civ-clone/base-unit-lifecycle": "^0.1.4",
+    "@civ-clone/base-unit-lifecycle": "^0.1.6",
     "@civ-clone/base-unit-trait-attack-ends-turn": "^0.1.0",
     "@civ-clone/base-unit-trait-carries": "^0.1.0",
     "@civ-clone/base-unit-trait-coast-bound": "^0.1.0",
@@ -131,6 +131,7 @@
     "@civ-clone/core-strategy": "^0.1.0",
     "@civ-clone/core-terrain": "^0.1.0",
     "@civ-clone/core-terrain-feature": "^0.1.0",
+    "@civ-clone/core-territory": "^0.1.0",
     "@civ-clone/core-tile-improvement": "^0.1.0",
     "@civ-clone/core-treasury": "^0.1.7",
     "@civ-clone/core-turn-based-game": "^0.1.0",
@@ -147,5 +148,10 @@
     "@civ-clone/library-government": "^0.1.1",
     "@civ-clone/library-unit": "^0.1.15",
     "@civ-clone/simple-world-path": "github:civ-clone/simple-world-path"
+  },
+  "civ-clone": {
+    "importsOnly": [
+      "@civ-clone/core-territory"
+    ]
   }
 }

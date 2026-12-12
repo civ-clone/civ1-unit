@@ -13,13 +13,16 @@ import { WorkedTileRegistry } from '@civ-clone/core-city/WorkedTileRegistry';
  *
  * v474.05 keeps a map of who owns each tile (a city's radius when it's
  * founded, and every tile a city works, until a foreign unit steps on it):
- * here a tile counts while it's worked.
+ * here a tile counts while it's worked. In a game with borders (core-territory,
+ * the Culture add-on), every tile a player holds is their land, improved or
+ * not, as v474.05's map meant.
  */
 export declare const treatyPartner: (
   unit: Unit,
   tile: Tile,
   interactionRegistry: InteractionRegistry,
   tileImprovementRegistry: TileImprovementRegistry,
-  workedTileRegistry: WorkedTileRegistry
+  workedTileRegistry: WorkedTileRegistry,
+  holderOf?: (tile: Tile) => Player | null
 ) => Player | null;
 export default treatyPartner;
