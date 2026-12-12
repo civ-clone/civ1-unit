@@ -625,8 +625,10 @@ describe('unit actions', function (): void {
     //  expired through a criterion of its own, which lets a unit aboard at sea through, and sneak-capture-city whether
     //  the unit is aboard at sea (civ-clone/web-renderer#1619). 143027 since every action that puts a unit on the
     //  square (move, its sneak and abort forms, capture-city, land-aircraft, embark, disembark) asks core-unit's
-    //  `CanEnter` rules last, in the cells where their earlier criteria hold.
-    expect(count).to.equal(143027);
+    //  `CanEnter` rules last, in the cells where their earlier criteria hold. 143032 since found-city asks the
+    //  `CanFoundCity` rules last (base-unit-action-rules 0.1.8, civ-clone/web-renderer#1973), in the cells where its
+    //  earlier criteria hold.
+    expect(count).to.equal(143032);
   });
 });
 

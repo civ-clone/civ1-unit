@@ -18,6 +18,7 @@ import { TileImprovementRegistry } from '@civ-clone/core-tile-improvement/TileIm
 import Unit from '@civ-clone/core-unit/Unit';
 import { isA } from '@civ-clone/core-unit/traits';
 import { WorkedTileRegistry } from '@civ-clone/core-city/WorkedTileRegistry';
+import { holderOf as territoryHolderOf } from '@civ-clone/core-territory/TileOwner';
 
 /**
  * The player `unit` has a peace treaty with whose land `tile` is, or `null`:
@@ -28,26 +29,30 @@ import { WorkedTileRegistry } from '@civ-clone/core-city/WorkedTileRegistry';
  *
  * v474.05 keeps a map of who owns each tile (a city's radius when it's
  * founded, and every tile a city works, until a foreign unit steps on it):
- * here a tile counts while it's worked.
+ * here a tile counts while it's worked. In a game with borders (core-territory,
+ * the Culture add-on), every tile a player holds is their land, improved or
+ * not, as v474.05's map meant.
  */
 export const treatyPartner = (
   unit: Unit,
   tile: Tile,
   interactionRegistry: InteractionRegistry,
   tileImprovementRegistry: TileImprovementRegistry,
-  workedTileRegistry: WorkedTileRegistry
+  workedTileRegistry: WorkedTileRegistry,
+  holderOf: (tile: Tile) => Player | null = territoryHolderOf
 ): Player | null => {
   if (!isA(unit, LandUnit) || unit.hasTrait(NonCombatant)) {
     return null;
   }
 
-  const workedTile = workedTileRegistry.getByTile(tile);
+  const holder = holderOf(tile),
+    workedTile = holder === null ? workedTileRegistry.getByTile(tile) : null;
 
-  if (workedTile === null) {
+  if (holder === null && workedTile === null) {
     return null;
   }
 
-  const partner = workedTile.city().player();
+  const partner = holder ?? workedTile!.city().player();
 
   if (
     partner === unit.player() ||
@@ -57,14 +62,15 @@ export const treatyPartner = (
       partner,
       TreatyLevel.Peace
     ) ||
-    !tileImprovementRegistry
-      .getByTile(tile)
-      .some((improvement: TileImprovement): boolean =>
-        [Irrigation, Mine, Railroad, Road].some(
-          (Improvement: typeof TileImprovement): boolean =>
-            improvement instanceof Improvement
-        )
-      )
+    (holder === null &&
+      !tileImprovementRegistry
+        .getByTile(tile)
+        .some((improvement: TileImprovement): boolean =>
+          [Irrigation, Mine, Railroad, Road].some(
+            (Improvement: typeof TileImprovement): boolean =>
+              improvement instanceof Improvement
+          )
+        ))
   ) {
     return null;
   }
