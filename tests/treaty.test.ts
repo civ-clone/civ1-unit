@@ -45,6 +45,7 @@ import WorkedTileRegistry from '@civ-clone/core-city/WorkedTileRegistry';
 import World from '@civ-clone/core-world/World';
 import action from '../Rules/Unit/action';
 import created from '../Rules/Unit/created';
+import { TileOwnerRegistry } from '@civ-clone/core-territory/TileOwner';
 import { expect } from 'chai';
 import { hasVendetta } from '@civ-clone/library-diplomacy/lib/holds';
 import impassable from '../Rules/Unit/impassable';
@@ -500,6 +501,73 @@ describe('treaties', (): void => {
           isLand: () => false,
         } as unknown as Tile)
       ).to.deep.equal([]);
+    });
+  });
+
+  // With the Culture add-on, a partner's land is every square they hold (core-territory, civ-clone/web-renderer#1972).
+  describe('borders', (): void => {
+    let owners: TileOwnerRegistry;
+
+    // The partner's city holds its own square, `land`, and the squares beyond it, none worked or improved.
+    const hold = (...tiles: Tile[]): void =>
+      tiles.forEach((tile) => owners.claim(tile, city));
+
+    beforeEach((): void => {
+      owners = new TileOwnerRegistry();
+    });
+
+    it('should treat an unworked, unimproved square the partner holds as their land', (): void => {
+      const held = world.get(8, 6),
+        unit = addUnit(Warrior);
+
+      expect(actionsOf(unit, held)).to.include('Move');
+
+      hold(held);
+
+      expect(actionsOf(unit, held)).to.deep.equal(['SneakMove', 'AbortMove']);
+      expect(
+        ruleRegistry.process(Impassable, unit, held, beside)
+      ).to.deep.equal([true]);
+    });
+
+    it('should let a unit inside the borders move about them and walk out, keeping the treaty', (): void => {
+      const inside = world.get(8, 5),
+        further = world.get(9, 5),
+        outside = world.get(9, 6),
+        unit = addUnit(Warrior, player, inside);
+
+      hold(inside, further);
+
+      expect(actionsOf(unit, further)).to.include('Move');
+      expect(actionsOf(unit, outside)).to.include('Move');
+      expect(
+        ruleRegistry.process(Impassable, unit, further, inside)
+      ).to.deep.equal([]);
+
+      find(unit, outside, Move).perform();
+
+      expect(unit.tile()).to.equal(outside);
+      expect(atPeace()).to.true;
+    });
+
+    it('should let a unit in at war', (): void => {
+      const held = world.get(8, 6),
+        unit = addUnit(Warrior);
+
+      hold(held);
+      interactionRegistry
+        .getByPlayers(player, partner)
+        .forEach((interaction) => (interaction as Peace).expire());
+
+      expect(actionsOf(unit, held)).to.include('Move');
+      expect(
+        ruleRegistry.process(Impassable, unit, held, beside)
+      ).to.deep.equal([]);
+    });
+
+    afterEach((): void => {
+      // The next test's game has nothing held.
+      owners.entries().forEach((owner) => owners.unregister(owner));
     });
   });
 
