@@ -66,9 +66,14 @@ describe('promotions', (): void => {
       new TransportRegistry()
     ).map((rule) => rule.id());
 
-    expect(ids).to.include.members([
+    const at = ids.indexOf('civ1-unit:unit/yield/improvement/Veteran/Attack');
+
+    // Attack then Defence, straight after the unit table's rules and before the first transport's capacity.
+    expect(ids.slice(at - 1, at + 3)).to.eql([
+      null,
       'civ1-unit:unit/yield/improvement/Veteran/Attack',
       'civ1-unit:unit/yield/improvement/Veteran/Defence',
+      'civ1-unit:unit/yield/capacity/Trireme',
     ]);
   });
 
