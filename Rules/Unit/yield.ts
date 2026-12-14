@@ -1,4 +1,3 @@
-import { Attack, Defence } from '@civ-clone/core-unit/Yields';
 import {
   Artillery,
   Battleship,
@@ -30,7 +29,6 @@ import {
   Warrior,
 } from '../../Units';
 import { Capacity, CargoWeight } from '@civ-clone/core-unit-transport/Yields';
-import { Veteran as VeteranUnitImprovement } from '../../UnitImprovements';
 import {
   RuleRegistry,
   instance as ruleRegistryInstance,
@@ -52,8 +50,8 @@ import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
 import { ITransport } from '@civ-clone/core-unit-transport/Transport';
 import Unit from '@civ-clone/core-unit/Unit';
-import UnitImprovement from '@civ-clone/core-unit-improvement/UnitImprovement';
 import Yield from '@civ-clone/core-yield/Yield';
+import veteranRules from '@civ-clone/base-unit-improvement-veteran/veteranRules';
 
 /**
  * Each unit's attack, defence, movement and visibility before any modifier (a veteran's, a city's walls), as Civ1's
@@ -106,50 +104,11 @@ export const getRules = (
       unitYield(UnitType, attack, defence, movement, visibility)
   ),
 
-  ...(
-    [[VeteranUnitImprovement, 0.5, Attack, Defence]] as [
-      typeof UnitImprovement,
-      number,
-      ...(typeof Yield)[]
-    ][]
-  ).flatMap(
-    ([UnitImprovementType, yieldModifier, ...YieldTypes]: [
-      typeof UnitImprovement,
-      number,
-      ...(typeof Yield)[]
-    ]): (UnitYield | BaseYield)[] =>
-      YieldTypes.map(
-        (YieldType: typeof Yield): UnitYield =>
-          new UnitYield(
-            `civ1-unit:unit/yield/improvement/${UnitImprovementType.name}/${YieldType.name}`,
-            new Criterion(
-              (unit: Unit, unitYield: Yield): boolean =>
-                unitYield instanceof YieldType
-            ),
-            new Criterion((unit: Unit): boolean =>
-              unitImprovementRegistry
-                .getByUnit(unit)
-                .some(
-                  (unitImprovement: UnitImprovement): boolean =>
-                    unitImprovement instanceof UnitImprovementType
-                )
-            ),
-            new Effect((unit: Unit, unitYield: Yield): void => {
-              const baseYield = new YieldType();
-
-              ruleRegistry.process(
-                BaseYield,
-                <typeof Unit>unit.constructor,
-                baseYield
-              );
-
-              unitYield.add(
-                baseYield.value() * yieldModifier,
-                UnitImprovementType.name
-              );
-            })
-          )
-      )
+  // A veteran attacks and defends at half as much again, as a promotion (base-unit-improvement-veteran's
+  //  `veteranRules`), under the ids these rules have always had.
+  ...veteranRules(
+    { share: 0.5, prefix: 'civ1-unit' },
+    { ruleRegistry, unitImprovementRegistry }
   ),
 
   ...(

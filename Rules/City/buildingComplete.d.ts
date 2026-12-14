@@ -3,6 +3,7 @@ import { CityRegistry } from '@civ-clone/core-city/CityRegistry';
 import { ClientRegistry } from '@civ-clone/core-client/ClientRegistry';
 import { Engine } from '@civ-clone/core-engine/Engine';
 import { Caravan } from '../../Units';
+import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import { UnitImprovementRegistry } from '@civ-clone/core-unit-improvement/UnitImprovementRegistry';
 import BuildingComplete from '@civ-clone/core-city-build/Rules/BulidingComplete';
 /**
@@ -17,6 +18,7 @@ export declare const getRules: (
   clientRegistry?: ClientRegistry,
   cityRegistry?: CityRegistry,
   unitImprovementRegistry?: UnitImprovementRegistry,
-  engine?: Engine
+  engine?: Engine,
+  ruleRegistry?: RuleRegistry
 ) => BuildingComplete[];
 export default getRules;

@@ -17,7 +17,12 @@ import {
 import { Caravan, Diplomat, Settlers } from '../../Units';
 import { REPEAT_UNIT_RULE, SETTLERS_SHRINK_CITY_RULE } from '../../RuleIds';
 import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
+import {
+  RuleRegistry,
+  instance as ruleRegistryInstance,
+} from '@civ-clone/core-rule/RuleRegistry';
 import { Veteran } from '../../UnitImprovements';
+import { revokePromotions } from '@civ-clone/core-unit-promotion/promotions';
 import {
   UnitImprovementRegistry,
   instance as unitImprovementRegistryInstance,
@@ -49,13 +54,15 @@ export const getRules: (
   clientRegistry?: ClientRegistry,
   cityRegistry?: CityRegistry,
   unitImprovementRegistry?: UnitImprovementRegistry,
-  engine?: Engine
+  engine?: Engine,
+  ruleRegistry?: RuleRegistry
 ) => BuildingComplete[] = (
   cityGrowthRegistry: CityGrowthRegistry = cityGrowthRegistryInstance,
   clientRegistry: ClientRegistry = clientRegistryInstance,
   cityRegistry: CityRegistry = cityRegistryInstance,
   unitImprovementRegistry: UnitImprovementRegistry = unitImprovementRegistryInstance,
-  engine: Engine = engineInstance
+  engine: Engine = engineInstance,
+  ruleRegistry: RuleRegistry = ruleRegistryInstance
 ): BuildingComplete[] => {
   // Settlers cost their city a citizen, unless it is a size-1 city that is its player's only one, which keeps it. A
   //  size-1 city with others is removed, and the Settlers stay on its square (civ-clone/web-renderer#959). v474.05
@@ -108,12 +115,10 @@ export const getRules: (
           homeCity(city.player(), city.tile(), cityRegistry, city)
         );
 
-        unitImprovementRegistry
-          .getByUnit(buildItem as Unit)
-          .filter((improvement) => improvement instanceof Veteran)
-          .forEach((improvement) =>
-            unitImprovementRegistry.unregister(improvement)
-          );
+        revokePromotions(buildItem as Unit, Veteran, {
+          ruleRegistry,
+          unitImprovementRegistry,
+        });
       }
 
       cityGrowth.shrink(buildItem);

@@ -8,7 +8,9 @@ const Engine_1 = require("@civ-clone/core-engine/Engine");
 const Units_1 = require("../../Units");
 const RuleIds_1 = require("../../RuleIds");
 const FoundsCities_1 = require("@civ-clone/base-unit-trait-founds-cities/FoundsCities");
+const RuleRegistry_1 = require("@civ-clone/core-rule/RuleRegistry");
 const UnitImprovements_1 = require("../../UnitImprovements");
+const promotions_1 = require("@civ-clone/core-unit-promotion/promotions");
 const UnitImprovementRegistry_1 = require("@civ-clone/core-unit-improvement/UnitImprovementRegistry");
 const BulidingComplete_1 = require("@civ-clone/core-city-build/Rules/BulidingComplete");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
@@ -26,7 +28,7 @@ const isHuman_1 = require("@civ-clone/civ1-difficulty/isHuman");
 exports.notRepeated = [Units_1.Caravan, Units_1.Diplomat, Units_1.Settlers];
 // A unit made in a city that `FoundsCities` (Settlers): it costs the city a citizen.
 const foundsCities = (buildItem) => buildItem instanceof Unit_1.default && buildItem.hasTrait(FoundsCities_1.default);
-const getRules = (cityGrowthRegistry = CityGrowthRegistry_1.instance, clientRegistry = ClientRegistry_1.instance, cityRegistry = CityRegistry_1.instance, unitImprovementRegistry = UnitImprovementRegistry_1.instance, engine = Engine_1.instance) => {
+const getRules = (cityGrowthRegistry = CityGrowthRegistry_1.instance, clientRegistry = ClientRegistry_1.instance, cityRegistry = CityRegistry_1.instance, unitImprovementRegistry = UnitImprovementRegistry_1.instance, engine = Engine_1.instance, ruleRegistry = RuleRegistry_1.instance) => {
     // Settlers cost their city a citizen, unless it is a size-1 city that is its player's only one, which keeps it. A
     //  size-1 city with others is removed, and the Settlers stay on its square (civ-clone/web-renderer#959). v474.05
     //  `CITYMGT.C`, once the unit is made:
@@ -64,10 +66,10 @@ const getRules = (cityGrowthRegistry = CityGrowthRegistry_1.instance, clientRegi
         const city = cityBuild.city(), cityGrowth = cityGrowthRegistry.getByCity(city);
         if (cityGrowth.size() === 1) {
             buildItem.setCity((0, homeCity_1.default)(city.player(), city.tile(), cityRegistry, city));
-            unitImprovementRegistry
-                .getByUnit(buildItem)
-                .filter((improvement) => improvement instanceof UnitImprovements_1.Veteran)
-                .forEach((improvement) => unitImprovementRegistry.unregister(improvement));
+            (0, promotions_1.revokePromotions)(buildItem, UnitImprovements_1.Veteran, {
+                ruleRegistry,
+                unitImprovementRegistry,
+            });
         }
         cityGrowth.shrink(buildItem);
     }));

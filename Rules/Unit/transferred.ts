@@ -2,6 +2,10 @@ import {
   Engine,
   instance as engineInstance,
 } from '@civ-clone/core-engine/Engine';
+import {
+  RuleRegistry,
+  instance as ruleRegistryInstance,
+} from '@civ-clone/core-rule/RuleRegistry';
 import startAfresh from '../../lib/startAfresh';
 import {
   StrategyNoteRegistry,
@@ -20,11 +24,13 @@ import Unit from '@civ-clone/core-unit/Unit';
 export const getRules: (
   unitImprovementRegistry?: UnitImprovementRegistry,
   engine?: Engine,
-  strategyNoteRegistry?: StrategyNoteRegistry
+  strategyNoteRegistry?: StrategyNoteRegistry,
+  ruleRegistry?: RuleRegistry
 ) => Transferred[] = (
   unitImprovementRegistry: UnitImprovementRegistry = unitImprovementRegistryInstance,
   engine: Engine = engineInstance,
-  strategyNoteRegistry: StrategyNoteRegistry = strategyNoteRegistryInstance
+  strategyNoteRegistry: StrategyNoteRegistry = strategyNoteRegistryInstance,
+  ruleRegistry: RuleRegistry = ruleRegistryInstance
 ): Transferred[] => [
   // v474.05 deletes a bribed or defecting unit and creates a new one for its new owner (civd `DIPLOMAT.C` `buy_u()`
   //  and the city revolt, `drop_u_stack()` then `create_unit()`, which sets `status = 0` and the type's fuel), so it
@@ -35,7 +41,13 @@ export const getRules: (
   new Transferred(
     START_AFRESH_RULE,
     new Effect((unit: Unit): void =>
-      startAfresh(unit, false, unitImprovementRegistry, strategyNoteRegistry)
+      startAfresh(
+        unit,
+        false,
+        unitImprovementRegistry,
+        strategyNoteRegistry,
+        ruleRegistry
+      )
     )
   ),
 
