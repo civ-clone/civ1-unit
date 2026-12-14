@@ -100,7 +100,8 @@ export const register = (game: Game): void => {
       game.clients,
       game.cities,
       game.unitImprovements,
-      game.engine
+      game.engine,
+      game.rules
     ),
     ...hold(game.cityGrowth, game.difficulty, game.rules),
     ...cityCreated(
@@ -175,7 +176,12 @@ export const register = (game: Game): void => {
       game.engine,
       game.rng
     ),
-    ...transferred(game.unitImprovements, game.engine, game.strategyNotes),
+    ...transferred(
+      game.unitImprovements,
+      game.engine,
+      game.strategyNotes,
+      game.rules
+    ),
     ...tradeRouteEstablished(
       game.tradeRoutes,
       game.playerTreasuries,

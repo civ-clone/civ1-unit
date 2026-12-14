@@ -627,8 +627,9 @@ describe('unit actions', function (): void {
     //  square (move, its sneak and abort forms, capture-city, land-aircraft, embark, disembark) asks core-unit's
     //  `CanEnter` rules last, in the cells where their earlier criteria hold. 143032 since found-city asks the
     //  `CanFoundCity` rules last (base-unit-action-rules 0.1.8, civ-clone/web-renderer#1973), in the cells where its
-    //  earlier criteria hold.
-    expect(count).to.equal(143032);
+    //  earlier criteria hold. 108812 since core-unit 0.1.36 matches a unit type's yield rules by its prototype once,
+    //  not by asking their criteria on every call.
+    expect(count).to.equal(108812);
   });
 });
 
