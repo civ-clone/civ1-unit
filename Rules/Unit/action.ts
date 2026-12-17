@@ -278,7 +278,7 @@ export const pillageOrder: (typeof TileImprovement)[] = [
   Road,
 ];
 
-/** Whether `improvement` can be pillaged: pillage is offered for it, and takes it. */
+/** Whether the rule set itself has `improvement` pillaged: an add-on's is for its `Pillageable` rules to say (`mayBePillaged`). */
 export const pillageable = (improvement: TileImprovement): boolean =>
   pillageOrder.some(
     (Improvement: typeof TileImprovement): boolean =>
