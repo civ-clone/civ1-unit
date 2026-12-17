@@ -98,6 +98,9 @@ const actionRuleIds = [
   'civ1-unit:unit/action/clean-pollution',
   'civ1-unit:unit/action/embark',
   'civ1-unit:unit/action/disembark',
+  'civ1-unit:unit/action/sneak-disembark',
+  'civ1-unit:unit/action/overruled/sneak-disembark',
+  'civ1-unit:unit/action/abort-disembark',
   'civ1-unit:unit/action/unload',
   'civ1-unit:unit/action/goto',
   'civ1-unit:unit/action/road-to',
@@ -511,7 +514,7 @@ describe('unit actions', function (): void {
   // The matrix and the counter build a game for each of their 644 and 616 cells: about a second each here, more on CI.
   this.timeout(60000);
 
-  it('should register the 56 action rules in their order', async (): Promise<void> => {
+  it('should register the 59 action rules in their order', async (): Promise<void> => {
     const game = new Game({ rng: createRng(1008) });
 
     register(game);
@@ -628,8 +631,9 @@ describe('unit actions', function (): void {
     //  `CanEnter` rules last, in the cells where their earlier criteria hold. 143032 since found-city asks the
     //  `CanFoundCity` rules last (base-unit-action-rules 0.1.8, civ-clone/web-renderer#1973), in the cells where its
     //  earlier criteria hold. 108812 since core-unit 0.1.36 matches a unit type's yield rules by its prototype once,
-    //  not by asking their criteria on every call.
-    expect(count).to.equal(108812);
+    //  not by asking their criteria on every call. 112380 since a landing on what a treaty partner holds is asked about:
+    //  disembark asks whose land it is last, and its sneak and abort forms what it asks.
+    expect(count).to.equal(112380);
   });
 });
 

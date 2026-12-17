@@ -22,6 +22,7 @@ const Stowed_1 = require("@civ-clone/base-unit-action-embark/Busy/Stowed");
 const sleepAboard_1 = require("../../lib/sleepAboard");
 const breakPeace_1 = require("../../lib/breakPeace");
 const core_random_1 = require("@civ-clone/core-random");
+const stepOf_1 = require("@civ-clone/base-unit-action-rules/lib/stepOf");
 const getRules = (transportRegistry = TransportRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, randomNumberGenerator = core_random_1.instance, engine = Engine_1.instance, cityRegistry = CityRegistry_1.instance, 
 // No longer used: aircraft fuel is checked at the end of the turn (`Rules/Player/turnEnd`). Kept so the positional
 // arguments after it still line up for existing callers.
@@ -43,7 +44,7 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
     // A transport's own move that took it onto a new tile (not one it was carried along on, and not an attack).
     transportMoved = [
         new Criterion_1.default((unit) => unit instanceof Types_1.NavalTransport),
-        new Criterion_1.default((unit, action) => action instanceof Actions_1.Move),
+        new Criterion_1.default((unit, action) => (0, stepOf_1.default)(action) instanceof Actions_1.Move),
         new Criterion_1.default((unit, action) => action.to() === unit.tile()),
     ], isOwnCity = (unit) => { var _a; return ((_a = cityRegistry.getByTile(unit.tile())) === null || _a === void 0 ? void 0 : _a.player()) === unit.player(); };
     return [
@@ -60,7 +61,7 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
         // as `moved/collect-sleeping` reads it), and the units sleeping in the city that it has room for, as in Civ1:
         // the rest have orders of their own there, or none yet, and stay behind (civ-clone/web-renderer#553, #1937). At sea, all of its cargo goes with it. So does an aircraft aboard a
         // Carrier, awake or not: one aboard has no orders but to take off, which leaves it (`moved/take-off`).
-        'civ1-unit:unit/moved/move-cargo', new Criterion_1.default((unit) => unit instanceof Types_1.NavalTransport), new Criterion_1.default((unit, action) => action instanceof Actions_1.Move), new Effect_1.default((unit, action) => {
+        'civ1-unit:unit/moved/move-cargo', new Criterion_1.default((unit) => unit instanceof Types_1.NavalTransport), new Criterion_1.default((unit, action) => (0, stepOf_1.default)(action) instanceof Actions_1.Move), new Effect_1.default((unit, action) => {
             var _a;
             const transport = unit, leftPort = ((_a = cityRegistry.getByTile(action.from())) === null || _a === void 0 ? void 0 : _a.player()) === unit.player();
             // Leaving port, the cargo given other orders there, or none yet, goes ashore first, so it doesn't take the room
@@ -79,7 +80,7 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
                 collect(transport, unitsToCollect(transport, action.from()).filter((tileUnit) => tileUnit.busy() instanceof Sleeping_1.default));
             }
             transport.cargo().forEach((cargo) => {
-                cargo.action(action.forUnit(cargo));
+                cargo.action((0, stepOf_1.default)(action).forUnit(cargo));
                 // A ship that sails on at sea puts every land unit it carries back to sleep, as in v474.05 (CONTROL.C,
                 //  `status |= 1`), so one woken aboard doesn't ask for orders until it's picked out again. Not into port:
                 //  there v474.05 wakes a sleeping unit an enemy comes beside, which `Stowed` never does, so cargo is left as
@@ -99,7 +100,7 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
         new Moved_1.default(
         // A transport that moves into one of its player's cities picks up the units sleeping there, as in Civ1.
         'civ1-unit:unit/moved/collect-sleeping', ...transportMoved, new Criterion_1.default((unit) => isOwnCity(unit)), new Effect_1.default((unit) => collect(unit, unitsToCollect(unit).filter((tileUnit) => tileUnit.busy() instanceof Sleeping_1.default)))),
-        new Moved_1.default('civ1-unit:unit/moved/disembark', new Criterion_1.default((unit, action) => action instanceof Actions_1.Disembark), new Effect_1.default((unit) => {
+        new Moved_1.default('civ1-unit:unit/moved/disembark', new Criterion_1.default((unit, action) => (0, stepOf_1.default)(action) instanceof Actions_1.Disembark), new Effect_1.default((unit) => {
             const manifest = transportRegistry.getByUnit(unit);
             manifest.transport().unload(unit);
             transportRegistry.unregister(manifest);
@@ -114,10 +115,10 @@ turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, un
         // aircraft taking off from a Carrier, or a unit walking off a ship in a city. Once it has left the transport's tile
         // it is no longer aboard. A Move that takes it along with the transport (`moved/move-cargo`) leaves it on the
         // transport's tile, so doesn't unload it.
-        'civ1-unit:unit/moved/take-off', new Criterion_1.default((unit, action) => action instanceof Actions_1.Move), 
+        'civ1-unit:unit/moved/take-off', new Criterion_1.default((unit, action) => (0, stepOf_1.default)(action) instanceof Actions_1.Move), 
         // A `Disembark` is a `Move` too, and `moved/disembark` unloads it. Every rule's criteria are checked before any
         // effect runs, so without this the unit would still look aboard here.
-        new Criterion_1.default((unit, action) => !(action instanceof Actions_1.Disembark)), new Criterion_1.default((unit) => transportRegistry.hasUnit(unit)), new Criterion_1.default((unit) => transportRegistry.getByUnit(unit).transport().tile() !== unit.tile()), new Effect_1.default((unit) => {
+        new Criterion_1.default((unit, action) => !((0, stepOf_1.default)(action) instanceof Actions_1.Disembark)), new Criterion_1.default((unit) => transportRegistry.hasUnit(unit)), new Criterion_1.default((unit) => transportRegistry.getByUnit(unit).transport().tile() !== unit.tile()), new Effect_1.default((unit) => {
             transportRegistry.getByUnit(unit).transport().unload(unit);
             if (unit.busy() instanceof Stowed_1.default) {
                 unit.setBusy();

@@ -15,8 +15,9 @@ const getRules = (interactionRegistry = InteractionRegistry_1.instance, tileImpr
     return [
         new Impassable_1.default(
         // Routes go round a treaty partner's land, so following one (a GoTo, a computer player's route) never breaks a
-        //  treaty by accident (#287). Only a step from land onto land asks, as `action/sneak-move` does.
-        'civ1-unit:unit/impassable/treaty-partners-land', new Criterion_1.default(impassable_1.fromLand), new Criterion_1.default((0, impassable_1.toPartnersLand)(partnerOf)), new Effect_1.default(impassable_1.impassable)),
+        //  treaty by accident (#287). Only a step from land onto land asks, or, in a game with
+        //  borders, any step onto what that partner holds, as `action/sneak-move` does.
+        'civ1-unit:unit/impassable/treaty-partners-land', new Criterion_1.default((0, impassable_1.canTrespass)()), new Criterion_1.default((0, impassable_1.toPartnersLand)(partnerOf)), new Effect_1.default(impassable_1.impassable)),
     ];
 };
 exports.getRules = getRules;

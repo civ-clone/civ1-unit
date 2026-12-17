@@ -11,7 +11,7 @@ import {
   instance as workedTileRegistryInstance,
 } from '@civ-clone/core-city/WorkedTileRegistry';
 import {
-  fromLand,
+  canTrespass,
   impassable,
   toPartnersLand,
 } from '@civ-clone/base-unit-lifecycle/lib/impassable';
@@ -45,9 +45,10 @@ export const getRules: (
   return [
     new Impassable(
       // Routes go round a treaty partner's land, so following one (a GoTo, a computer player's route) never breaks a
-      //  treaty by accident (#287). Only a step from land onto land asks, as `action/sneak-move` does.
+      //  treaty by accident (#287). Only a step from land onto land asks, or, in a game with
+      //  borders, any step onto what that partner holds, as `action/sneak-move` does.
       'civ1-unit:unit/impassable/treaty-partners-land',
-      new Criterion(fromLand),
+      new Criterion(canTrespass()),
       new Criterion(toPartnersLand(partnerOf)),
       new Effect(impassable)
     ),
