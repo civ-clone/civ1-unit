@@ -48,6 +48,7 @@ const senate_2 = require("@civ-clone/base-government-senate/lib/senate");
 const treatyPartner_1 = require("../../lib/treatyPartner");
 const joinableCity_1 = require("@civ-clone/base-unit-action-join-city/joinableCity");
 const Declarations_1 = require("@civ-clone/library-diplomacy/Declarations");
+const mayBePillaged_1 = require("@civ-clone/base-unit-action-pillage/lib/mayBePillaged");
 const Wonder_1 = require("@civ-clone/core-wonder/Wonder");
 const civ1Distance_1 = require("@civ-clone/civ1-world/lib/civ1Distance");
 const IgnoresZoneOfControl_1 = require("@civ-clone/base-unit-trait-ignores-zone-of-control/IgnoresZoneOfControl");
@@ -101,7 +102,7 @@ exports.pillageOrder = [
     TileImprovements_1.Railroad,
     TileImprovements_1.Road,
 ];
-/** Whether `improvement` can be pillaged: pillage is offered for it, and takes it. */
+/** Whether the rule set itself has `improvement` pillaged: an add-on's is for its `Pillageable` rules to say (`mayBePillaged`). */
 const pillageable = (improvement) => exports.pillageOrder.some((Improvement) => improvement instanceof Improvement);
 exports.pillageable = pillageable;
 const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry = CityRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, tileImprovementRegistry = TileImprovementRegistry_1.instance, unitImprovementRegistry = UnitImprovementRegistry_1.instance, unitRegistry = UnitRegistry_1.instance, terrainFeatureRegistry = TerrainFeatureRegistry_1.instance, transportRegistry = TransportRegistry_1.instance, turn = Turn_1.instance, interactionRegistry = InteractionRegistry_1.instance, workedTileRegistry = WorkedTileRegistry_1.instance, pathFinderRegistry = PathFinderRegistry_1.instance, strategyNoteRegistry = StrategyNoteRegistry_1.instance, cityGrowthRegistry = CityGrowthRegistry_1.instance, landMassRegistry = LandMassRegistry_1.instance, cityBuildRegistry = CityBuildRegistry_1.instance, cityImprovementRegistry = CityImprovementRegistry_1.instance, playerResearchRegistry = PlayerResearchRegistry_1.instance, playerTreasuryRegistry = PlayerTreasuryRegistry_1.instance, strategyRegistry = StrategyRegistry_1.instance, engine = Engine_1.instance, playerGovernmentRegistry = PlayerGovernmentRegistry_1.instance) => {
@@ -178,7 +179,9 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
     // Every land unit but Diplomats and Caravans can pillage in Civ1, so Settlers (`Terraforms`) can as well as the
     //  military units (`Fortifies`). Kept in this shape, which the equivalence test checks: in Civ1 it is every land unit
     //  but the `NonCombatant`s.
-    const pillageCriteria = (0, pillage_1.pillageCriteria)({ tileImprovementRegistry }, exports.pillageable), 
+    const pillageCriteria = (0, pillage_1.pillageCriteria)({ tileImprovementRegistry }, 
+    // An add-on's improvements too (`Pillageable`).
+    (0, mayBePillaged_1.default)(ruleRegistry, exports.pillageable)), 
     // Never on a city's square, as v474.05 (civd `CONTROL.C` ~331, `if ((map_flags(ku, jv) & 1) || ...)
     //  human_msg("*PILLAGE");`), where every city has a Road (civ-clone/web-renderer#1113).
     notInCity = new Criterion_1.default((unit, to) => cityRegistry.getByTile(to) === null), 
