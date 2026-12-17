@@ -58,7 +58,7 @@ export declare const terrainConversionDescription: ([
  *  Irrigation or a Mine, else the Railroad, else the Road. Nothing else on a square, such as Pollution, is pillaged.
  */
 export declare const pillageOrder: (typeof TileImprovement)[];
-/** Whether `improvement` can be pillaged: pillage is offered for it, and takes it. */
+/** Whether the rule set itself has `improvement` pillaged: an add-on's is for its `Pillageable` rules to say (`mayBePillaged`). */
 export declare const pillageable: (improvement: TileImprovement) => boolean;
 export declare const getRules: (
   cityNameRegistry?: CityNameRegistry,
