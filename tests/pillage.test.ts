@@ -5,11 +5,14 @@ import {
   Railroad,
   Road,
 } from '@civ-clone/civ1-world/TileImprovements';
+import Criterion from '@civ-clone/core-rule/Criterion';
 import City from '@civ-clone/core-city/City';
+import Effect from '@civ-clone/core-rule/Effect';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Game } from '@civ-clone/core-game/Game';
 import { Grassland } from '@civ-clone/civ1-world/Terrains';
 import { Pillage } from '../Actions';
+import Pillageable from '@civ-clone/base-unit-action-pillage/Rules/Pillageable';
 import Player from '@civ-clone/core-player/Player';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import UnitAction from '@civ-clone/core-unit/Action';
@@ -20,6 +23,17 @@ import { expect } from 'chai';
 import pillaged from '@civ-clone/civ1-world/Rules/TileImprovement/pillaged';
 import register from '../registerRules';
 
+// An add-on's, which Civilization's own list hasn't got.
+class Camp extends TileImprovement {}
+
+const campsCanBePillaged = (): Pillageable =>
+  new Pillageable(
+    new Criterion(
+      (improvement: TileImprovement): boolean => improvement instanceof Camp
+    ),
+    new Effect((): boolean => true)
+  );
+
 // civ-clone/web-renderer#1061: a pillage takes what v474.05 takes (`CONTROL.C`, the 'P' command): Irrigation or a Mine,
 //  else the Railroad, else the Road, and never anything else on the square, such as Pollution.
 describe('pillage', (): void => {
@@ -27,11 +41,13 @@ describe('pillage', (): void => {
   //  and the actions it's offered there.
   const setUp = async (
     Improvements: (typeof TileImprovement)[],
-    inCity = false
+    inCity = false,
+    rules: Pillageable[] = []
   ) => {
     const game = new Game();
 
     register(game);
+    game.rules.register(...rules);
     game.rules.register(
       ...built(game.tileImprovements, game.engine),
       ...pillaged(game.tileImprovements, game.engine)
@@ -99,6 +115,23 @@ describe('pillage', (): void => {
       'Road',
       'Railroad',
     ]);
+  });
+
+  it("takes an add-on's improvement once a rule says it can be pillaged", async (): Promise<void> => {
+    const offered = (actions: UnitAction[]): Pillage | undefined =>
+        actions.find(
+          (action: UnitAction): boolean => action instanceof Pillage
+        ) as Pillage | undefined,
+      { actions, game, tile } = await setUp([Camp], false, [
+        campsCanBePillaged(),
+      ]);
+
+    expect(offered((await setUp([Camp])).actions)).to.equal(undefined);
+    expect(offered(actions)).instanceOf(Pillage);
+
+    Pillage.complete(offered(actions)!);
+
+    expect(game.tileImprovements.getByTile(tile)).to.deep.equal([]);
   });
 
   // civ-clone/web-renderer#1113: v474.05 refuses the order on a city's square (`CONTROL.C` ~331).

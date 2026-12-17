@@ -182,6 +182,7 @@ import senateIntervenes from '@civ-clone/base-government-senate/lib/senate';
 import treatyPartner from '../../lib/treatyPartner';
 import { joinableCity } from '@civ-clone/base-unit-action-join-city/joinableCity';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
+import mayBePillaged from '@civ-clone/base-unit-action-pillage/lib/mayBePillaged';
 import Terrain from '@civ-clone/core-terrain/Terrain';
 import Tile from '@civ-clone/core-world/Tile';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
@@ -445,7 +446,8 @@ export const getRules = (
   //  but the `NonCombatant`s.
   const pillageCriteria = buildPillageCriteria(
       { tileImprovementRegistry },
-      pillageable
+      // An add-on's improvements too (`Pillageable`).
+      mayBePillaged(ruleRegistry, pillageable)
     ),
     // Never on a city's square, as v474.05 (civd `CONTROL.C` ~331, `if ((map_flags(ku, jv) & 1) || ...)
     //  human_msg("*PILLAGE");`), where every city has a Road (civ-clone/web-renderer#1113).

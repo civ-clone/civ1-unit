@@ -27,6 +27,7 @@ import hold from './Rules/City/hold';
 import impassable from './Rules/Unit/impassable';
 import lostAtSea from './Rules/Unit/lostAtSea';
 import moved from './Rules/Unit/moved';
+import mayBePillaged from '@civ-clone/base-unit-action-pillage/lib/mayBePillaged';
 import pillageTarget from '@civ-clone/base-unit-action-pillage/lib/pillageTarget';
 import freeRailroadMove from './Rules/Unit/freeRailroadMove';
 import movementCost from './Rules/Unit/movementCost';
@@ -162,7 +163,11 @@ export const register = (game: Game): void => {
     ...freeRailroadMove(game.clients, game.strategyNotes),
     ...playerAction(game.units),
     // What a pillage takes, in v474.05's order, and never what can't be pillaged (civ-clone/web-renderer#1061).
-    pillageTarget('civ1-unit', pillageable, pillageOrder),
+    pillageTarget(
+      'civ1-unit',
+      mayBePillaged(game.rules, pillageable),
+      pillageOrder
+    ),
     ...stowed(game.rules, game.turn, game.units),
     ...diplomat(
       game.cityBuilds,
