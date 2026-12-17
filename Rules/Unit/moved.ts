@@ -46,6 +46,7 @@ import { isLandUnitAtSea, restow } from '../../lib/sleepAboard';
 import breakPeace, { hasEnemy } from '../../lib/breakPeace';
 import Unit from '@civ-clone/core-unit/Unit';
 import { instance as rngInstance } from '@civ-clone/core-random';
+import stepOf from '@civ-clone/base-unit-action-rules/lib/stepOf';
 
 export const getRules = (
   transportRegistry: TransportRegistry = transportRegistryInstance,
@@ -84,7 +85,7 @@ export const getRules = (
     transportMoved = [
       new Criterion((unit: Unit): boolean => unit instanceof NavalTransport),
       new Criterion(
-        (unit: Unit, action: Action): boolean => action instanceof Move
+        (unit: Unit, action: Action): boolean => stepOf(action) instanceof Move
       ),
       new Criterion(
         (unit: Unit, action: Action): boolean => action.to() === unit.tile()
@@ -120,7 +121,7 @@ export const getRules = (
       'civ1-unit:unit/moved/move-cargo',
       new Criterion((unit: Unit): boolean => unit instanceof NavalTransport),
       new Criterion(
-        (unit: Unit, action: Action): boolean => action instanceof Move
+        (unit: Unit, action: Action): boolean => stepOf(action) instanceof Move
       ),
       new Effect((unit: Unit, action: Action): void => {
         const transport = unit as NavalTransport,
@@ -153,7 +154,7 @@ export const getRules = (
         }
 
         transport.cargo().forEach((cargo: Unit): void => {
-          cargo.action(action.forUnit(cargo));
+          cargo.action(stepOf(action).forUnit(cargo));
 
           // A ship that sails on at sea puts every land unit it carries back to sleep, as in v474.05 (CONTROL.C,
           //  `status |= 1`), so one woken aboard doesn't ask for orders until it's picked out again. Not into port:
@@ -202,7 +203,8 @@ export const getRules = (
     new Moved(
       'civ1-unit:unit/moved/disembark',
       new Criterion(
-        (unit: Unit, action: Action): boolean => action instanceof Disembark
+        (unit: Unit, action: Action): boolean =>
+          stepOf(action) instanceof Disembark
       ),
       new Effect((unit: Unit): void => {
         const manifest = transportRegistry.getByUnit(unit);
@@ -225,12 +227,13 @@ export const getRules = (
       // transport's tile, so doesn't unload it.
       'civ1-unit:unit/moved/take-off',
       new Criterion(
-        (unit: Unit, action: Action): boolean => action instanceof Move
+        (unit: Unit, action: Action): boolean => stepOf(action) instanceof Move
       ),
       // A `Disembark` is a `Move` too, and `moved/disembark` unloads it. Every rule's criteria are checked before any
       // effect runs, so without this the unit would still look aboard here.
       new Criterion(
-        (unit: Unit, action: Action): boolean => !(action instanceof Disembark)
+        (unit: Unit, action: Action): boolean =>
+          !(stepOf(action) instanceof Disembark)
       ),
       new Criterion((unit: Unit): boolean => transportRegistry.hasUnit(unit)),
       new Criterion(

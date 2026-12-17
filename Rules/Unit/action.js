@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getRules = exports.pillageable = exports.pillageOrder = exports.terrainConversionDescription = exports.terrainConversions = void 0;
 const Action_1 = require("@civ-clone/core-unit/Rules/Action");
 const Types_1 = require("../../Types");
+const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
 const Actions_1 = require("../../Actions");
 const CityGrowthRegistry_1 = require("@civ-clone/core-city-growth/CityGrowthRegistry");
 const CityNameRegistry_1 = require("@civ-clone/core-civilization/CityNameRegistry");
@@ -218,6 +219,25 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
     }), 
     // Not a land unit at sea, aboard a transport (civ-clone/web-renderer#1031).
     notAtSea = new Criterion_1.default((unit, to, from = unit.tile()) => !(0, sleepAboard_1.isLandUnitAtSea)(unit, from));
+    // Landing from a ship, whoever's land it is.
+    // Not onto another player's units: v474.05 refuses a land unit on Ocean any step onto them ("*AMPHIB", before
+    //  any combat), so it can neither attack them nor land beside them (civ-clone/web-renderer#1606). Nor into
+    //  another player's city: an empty one is taken (`capture-city`), not walked into.
+    const landingCriteria = [
+        ...disembarkCriteria,
+        new Criterion_1.default((unit, to) => unitRegistry
+            .getByTile(to)
+            .every((tileUnit) => tileUnit.player() === unit.player())),
+        new Criterion_1.default((unit, to) => {
+            const city = cityRegistry.getByTile(to);
+            return city === null || city.player() === unit.player();
+        }),
+    ], 
+    // Off onto territory a treaty partner holds (core-territory), in a game with borders. Elsewhere a landing is free,
+    //  as it was, on a partner's worked and improved land too.
+    trespassesOnHeld = (unit, to, from) => (0, TileOwner_1.holderOf)(to) !== null && movePartner(unit, to, from) !== null, offHeldLand = new Criterion_1.default((unit, to, from = unit.tile()) => !trespassesOnHeld(unit, to, from)), 
+    // Only from sea: in port a unit aboard can walk ashore, which `sneak-move` and `abort-move` ask about already.
+    ontoHeldLand = new Criterion_1.default((unit, to, from = unit.tile()) => !from.isLand() && trespassesOnHeld(unit, to, from)), sneakAshore = (unit, to, from = unit.tile()) => new Actions_1.SneakMove(from, to, unit, movePartner(unit, to, from), ruleRegistry, transportRegistry.getByUnit(unit).transport());
     // The table, in the order the actions are offered: the AI takes the first action it's offered, and the UI lists them
     //  in this order. A Republic or Democracy can't break a treaty (#133): a row that would (`breaksTreaty`) is offered
     //  only without a Senate, and with one its `overruled/` form is offered instead, straight after it, which v474.05
@@ -557,23 +577,27 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
         //  also unloads a unit that walks off a ship in a city with a `Move`.
         {
             name: 'disembark',
-            // Not onto another player's units: v474.05 refuses a land unit on Ocean any step onto them ("*AMPHIB", before
-            //  any combat), so it can neither attack them nor land beside them (civ-clone/web-renderer#1606). Nor into
-            //  another player's city: an empty one is taken (`capture-city`), not walked into.
-            criteria: [
-                ...disembarkCriteria,
-                new Criterion_1.default((unit, to) => unitRegistry
-                    .getByTile(to)
-                    .every((tileUnit) => tileUnit.player() === unit.player())),
-                new Criterion_1.default((unit, to) => {
-                    const city = cityRegistry.getByTile(to);
-                    return city === null || city.player() === unit.player();
-                }),
-            ],
+            criteria: [...landingCriteria, offHeldLand],
             effect: (unit, to, from = unit.tile()) => {
                 const transport = transportRegistry.getByUnit(unit).transport();
                 return new Actions_1.Disembark(from, to, unit, transport, ruleRegistry);
             },
+        },
+        // Off a ship onto a treaty partner's territory, in a game with borders: asked about as `sneak-move` is. Elsewhere a
+        //  landing never is.
+        {
+            name: 'sneak-disembark',
+            criteria: [...landingCriteria, ontoHeldLand],
+            effect: sneakAshore,
+            breaksTreaty: {
+                blocked: sneakAshore,
+                cost: (unit, to, from) => new Actions_1.Move(from, to, unit, ruleRegistry).movementCost(),
+            },
+        },
+        {
+            name: 'abort-disembark',
+            criteria: [...landingCriteria, ontoHeldLand],
+            effect: (unit, to, from = unit.tile()) => new Actions_1.AbortMove(from, to, unit, movePartner(unit, to, from), ruleRegistry),
         },
         {
             name: 'unload',

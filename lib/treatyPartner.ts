@@ -4,7 +4,7 @@ import {
   Railroad,
   Road,
 } from '@civ-clone/civ1-world/TileImprovements';
-import { Land as LandUnit } from '../Types';
+import { Land as LandUnit, Naval } from '../Types';
 import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
 import { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import {
@@ -31,7 +31,8 @@ import { holderOf as territoryHolderOf } from '@civ-clone/core-territory/TileOwn
  * founded, and every tile a city works, until a foreign unit steps on it):
  * here a tile counts while it's worked. In a game with borders (core-territory,
  * the Culture add-on), every tile a player holds is their land, improved or
- * not, as v474.05's map meant.
+ * not, as v474.05's map meant, sea as well as land, and a ship trespasses on it
+ * as a land unit does.
  */
 export const treatyPartner = (
   unit: Unit,
@@ -41,12 +42,21 @@ export const treatyPartner = (
   workedTileRegistry: WorkedTileRegistry,
   holderOf: (tile: Tile) => Player | null = territoryHolderOf
 ): Player | null => {
-  if (!isA(unit, LandUnit) || unit.hasTrait(NonCombatant)) {
+  const onLand = isA(unit, LandUnit);
+
+  if ((!onLand && !isA(unit, Naval)) || unit.hasTrait(NonCombatant)) {
     return null;
   }
 
-  const holder = holderOf(tile),
-    workedTile = holder === null ? workedTileRegistry.getByTile(tile) : null;
+  const holder = holderOf(tile);
+
+  // Without borders, a ship trespasses on nobody's.
+  if (holder === null && !onLand) {
+    return null;
+  }
+
+  const workedTile =
+    holder === null ? workedTileRegistry.getByTile(tile) : null;
 
   if (holder === null && workedTile === null) {
     return null;

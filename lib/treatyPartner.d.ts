@@ -15,7 +15,8 @@ import { WorkedTileRegistry } from '@civ-clone/core-city/WorkedTileRegistry';
  * founded, and every tile a city works, until a foreign unit steps on it):
  * here a tile counts while it's worked. In a game with borders (core-territory,
  * the Culture add-on), every tile a player holds is their land, improved or
- * not, as v474.05's map meant.
+ * not, as v474.05's map meant, sea as well as land, and a ship trespasses on it
+ * as a land unit does.
  */
 export declare const treatyPartner: (
   unit: Unit,
