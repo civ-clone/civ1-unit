@@ -48,6 +48,7 @@ describe('unit action listeners', (): void => {
       'city:captured': 1,
       'city:created': 1,
       'city:destroyed': 1,
+      'city:transferred': 1,
       'unit:created': 1,
       'unit:destroyed': 1,
       'unit:moved': 1,
@@ -57,7 +58,7 @@ describe('unit action listeners', (): void => {
     getRules(engine);
 
     expect(Object.values(engine.registered)).to.deep.equal([
-      2, 2, 2, 2, 2, 2, 2,
+      2, 2, 2, 2, 2, 2, 2, 2,
     ]);
   });
 });
