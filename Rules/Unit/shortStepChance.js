@@ -10,7 +10,7 @@ const getRules = () => [
     // tile costing `cost`: `remaining / (cost × shortfallFactor)`, at most 1
     // (`succeedsShort`), for estimating a route's turns
     // (civ-clone/web-renderer#2290).
-    'civ1-unit:unit/short-step-chance/shortfall', new Effect_1.default((unit, remaining, movement, cost) => Math.min(1, remaining / (cost * validateMove_1.shortfallFactor)))),
+    'civ1-unit:unit/short-step-chance/shortfall', new Effect_1.default((unit, remaining, movement, cost) => cost <= 0 ? 1 : Math.min(1, remaining / (cost * validateMove_1.shortfallFactor)))),
 ];
 exports.getRules = getRules;
 exports.default = exports.getRules;

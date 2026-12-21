@@ -12,7 +12,7 @@ export const getRules: () => ShortStepChance[] = () => [
     'civ1-unit:unit/short-step-chance/shortfall',
     new Effect(
       (unit: Unit, remaining: number, movement: number, cost: number): number =>
-        Math.min(1, remaining / (cost * shortfallFactor))
+        cost <= 0 ? 1 : Math.min(1, remaining / (cost * shortfallFactor))
     )
   ),
 ];
