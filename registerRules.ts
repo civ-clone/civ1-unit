@@ -22,6 +22,7 @@ import destroyed from './Rules/Unit/destroyed';
 import detonated from './Rules/Unit/detonated';
 import diplomat from './Rules/Unit/diplomat';
 import expectedMovementCost from './Rules/Unit/expectedMovementCost';
+import shortStepChance from './Rules/Unit/shortStepChance';
 import halted from './Rules/Unit/halted';
 import hold from './Rules/City/hold';
 import impassable from './Rules/Unit/impassable';
@@ -146,6 +147,7 @@ export const register = (game: Game): void => {
       game.tileImprovements
     ),
     ...expectedMovementCost(),
+    ...shortStepChance(),
     ...impassable(game.interactions, game.tileImprovements, game.workedTiles),
     ...halted(game.engine),
     ...lostAtSea(game.engine, game.unitLosses, game.transports),
