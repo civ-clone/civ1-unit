@@ -38,6 +38,7 @@ import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Tile from '@civ-clone/core-world/Tile';
 import TileImprovementRegistry from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import Unit from '@civ-clone/core-unit/Unit';
+import Tileset from '@civ-clone/core-world/Tileset';
 import UnitAction from '@civ-clone/core-unit/Action';
 import UnitImprovementRegistry from '@civ-clone/core-unit-improvement/UnitImprovementRegistry';
 import UnitRegistry from '@civ-clone/core-unit/UnitRegistry';
@@ -306,6 +307,19 @@ describe('treaties', (): void => {
       expect(actionsOf(addUnit(Settlers))).to.deep.equal(['Move']);
       expect(actionsOf(settlers)).to.include('SneakPillage');
       expect(actionsOf(settlers)).not.to.include('Pillage');
+
+      // Nor once the city has stopped working the tile, as it does with them there.
+      workedTileRegistry.unregisterByTile(land);
+      city.tiles = () => Tileset.from(land);
+      expect(actionsOf(settlers)).to.include('SneakPillage');
+      expect(actionsOf(settlers)).not.to.include('Pillage');
+      expect(find(settlers, land, SneakPillage).enemy()).to.equal(partner);
+
+      // One it doesn't let in finds it as it always was: nobody's.
+      const warrior = addUnit(Warrior, player, land);
+
+      expect(actionsOf(warrior)).to.include('Pillage');
+      expect(actionsOf(warrior)).not.to.include('SneakPillage');
     });
 
     it('should not ask with one of our own units there already', (): void => {

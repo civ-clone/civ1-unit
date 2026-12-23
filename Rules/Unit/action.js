@@ -46,6 +46,9 @@ const SenateIntervenes_1 = require("@civ-clone/base-government-senate/Rules/Sena
 const BuildOnCitySquare_1 = require("../BuildOnCitySquare");
 const senate_1 = require("../../lib/senate");
 const senate_2 = require("@civ-clone/base-government-senate/lib/senate");
+const MayEnterLand_1 = require("@civ-clone/base-diplomacy/Rules/MayEnterLand");
+const NonCombatant_1 = require("@civ-clone/base-unit-trait-non-combatant/NonCombatant");
+const treatyLevel_1 = require("@civ-clone/base-diplomacy/lib/treatyLevel");
 const mayEnterLand_1 = require("@civ-clone/base-diplomacy/lib/mayEnterLand");
 const treatyPartner_1 = require("../../lib/treatyPartner");
 const joinableCity_1 = require("@civ-clone/base-unit-action-join-city/joinableCity");
@@ -188,7 +191,27 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
         },
     }, 
     // One that a rule lets in breaks no treaty by walking there.
-    (unit, tile) => isLetIn(unit, tile) ? null : partnerOf(unit, tile)), { pillagingPartnersLand, notPillagingPartnersLand } = (0, partners_1.default)({ unitRegistry }, partnerOf);
+    (unit, tile) => isLetIn(unit, tile) ? null : partnerOf(unit, tile)), 
+    // Whose land pillaging `tile` damages. A city stops working a tile as another player's unit gets there, so one that
+    //  was let in (`MayEnterLand`), its peace unbroken, would pillage it as nobody's: it's still the land of whoever
+    //  let it in, where one of their cities could work it, and none of the unit's own.
+    pillagedPartnerOf = (unit, tile) => {
+        var _a;
+        const partner = partnerOf(unit, tile);
+        if (partner !== null ||
+            (0, TileOwner_1.holderOf)(tile) !== null ||
+            unit.hasTrait(NonCombatant_1.default) ||
+            workedTileRegistry.getByTile(tile) !== null ||
+            ruleRegistry.get(MayEnterLand_1.default).length === 0) {
+            return partner;
+        }
+        const owners = new Set(cityRegistry
+            .filter((city) => city.tiles().includes(tile))
+            .map((city) => city.player()));
+        return owners.has(unit.player())
+            ? null
+            : (_a = [...owners].find((owner) => (0, treatyLevel_1.hasTreatyLevel)({ interactionRegistry }, unit.player(), owner, treatyLevel_1.TreatyLevel.Peace) && (0, mayEnterLand_1.default)({ ruleRegistry }, unit, tile, owner))) !== null && _a !== void 0 ? _a : null;
+    }, { pillagingPartnersLand, notPillagingPartnersLand } = (0, partners_1.default)({ unitRegistry }, pillagedPartnerOf);
     // The owner of the city on `to`, for the overruled forms of the actions on a city.
     const cityOwner = (unit, to) => cityRegistry.getByTile(to).player();
     // Every land unit but Diplomats and Caravans can pillage in Civ1, so Settlers (`Terraforms`) can as well as the
@@ -464,9 +487,9 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
         {
             name: 'sneak-pillage',
             criteria: [...pillageCriteria, notInCity, pillagingPartnersLand],
-            effect: (unit, to, from = unit.tile()) => new Actions_1.SneakPillage(from, to, unit, partnerOf(unit, to), ruleRegistry, tileImprovementRegistry, turn),
+            effect: (unit, to, from = unit.tile()) => new Actions_1.SneakPillage(from, to, unit, pillagedPartnerOf(unit, to), ruleRegistry, tileImprovementRegistry, turn),
             breaksTreaty: {
-                blocked: (unit, to, from) => new Actions_1.SneakPillage(from, to, unit, partnerOf(unit, to), ruleRegistry, tileImprovementRegistry, turn),
+                blocked: (unit, to, from) => new Actions_1.SneakPillage(from, to, unit, pillagedPartnerOf(unit, to), ruleRegistry, tileImprovementRegistry, turn),
             },
         },
         {
