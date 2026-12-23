@@ -184,9 +184,7 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
         // Our own units on the tile already let another follow them without asking, but not one that was let in: a
         //  Settlers a rule lets onto a partner's land doesn't bring an army in after it.
         unitRegistry: {
-            getByTile: (tile) => unitRegistry
-                .getByTile(tile)
-                .filter((unit) => !isLetIn(unit, tile)),
+            getByTile: (tile) => unitRegistry.getByTile(tile).filter((unit) => !isLetIn(unit, tile)),
         },
     }, 
     // One that a rule lets in breaks no treaty by walking there.
