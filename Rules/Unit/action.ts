@@ -4,7 +4,7 @@ import {
   isNeighbouringTile,
 } from '@civ-clone/core-unit/Rules/Action';
 import { Land as LandUnit, NavalTransport } from '../../Types';
-import { holderOf } from '@civ-clone/core-territory/TileOwner';
+import { heldBy, holderOf } from '@civ-clone/core-territory/TileOwner';
 import {
   AbortMove,
   Activate,
@@ -460,7 +460,7 @@ export const getRules = (
     ),
     // Whose land pillaging `tile` damages. A city stops working a tile as another player's unit gets there, so one that
     //  was let in (`MayEnterLand`), its peace unbroken, would pillage it as nobody's: it's still the land of whoever
-    //  let it in, where one of their cities could work it, and none of the unit's own.
+    //  let it in, where one of their cities could work it and no one else's could.
     pillagedPartnerOf = (unit: Unit, tile: Tile): Player | null => {
       const partner = partnerOf(unit, tile);
 
@@ -475,22 +475,29 @@ export const getRules = (
       }
 
       const owners = new Set(
-        cityRegistry
-          .filter((city: City): boolean => city.tiles().includes(tile))
-          .map((city: City): Player => city.player())
-      );
+          cityRegistry
+            // With borders (core-territory), a city's land is what it holds.
+            .filter(
+              (city: City): boolean =>
+                !city.destroyed() &&
+                heldBy(city) === null &&
+                city.tiles().includes(tile)
+            )
+            .map((city: City): Player => city.player())
+        ),
+        [owner] = owners;
 
-      return owners.has(unit.player())
-        ? null
-        : [...owners].find(
-            (owner) =>
-              hasTreatyLevel(
-                { interactionRegistry },
-                unit.player(),
-                owner,
-                TreatyLevel.Peace
-              ) && mayEnterLand({ ruleRegistry }, unit, tile, owner)
-          ) ?? null;
+      return owners.size === 1 &&
+        owner !== unit.player() &&
+        hasTreatyLevel(
+          { interactionRegistry },
+          unit.player(),
+          owner,
+          TreatyLevel.Peace
+        ) &&
+        mayEnterLand({ ruleRegistry }, unit, tile, owner)
+        ? owner
+        : null;
     },
     { pillagingPartnersLand, notPillagingPartnersLand } = partnerCriteria(
       { unitRegistry },

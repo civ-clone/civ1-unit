@@ -194,9 +194,8 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
     (unit, tile) => isLetIn(unit, tile) ? null : partnerOf(unit, tile)), 
     // Whose land pillaging `tile` damages. A city stops working a tile as another player's unit gets there, so one that
     //  was let in (`MayEnterLand`), its peace unbroken, would pillage it as nobody's: it's still the land of whoever
-    //  let it in, where one of their cities could work it, and none of the unit's own.
+    //  let it in, where one of their cities could work it and no one else's could.
     pillagedPartnerOf = (unit, tile) => {
-        var _a;
         const partner = partnerOf(unit, tile);
         if (partner !== null ||
             (0, TileOwner_1.holderOf)(tile) !== null ||
@@ -206,11 +205,17 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
             return partner;
         }
         const owners = new Set(cityRegistry
-            .filter((city) => city.tiles().includes(tile))
-            .map((city) => city.player()));
-        return owners.has(unit.player())
-            ? null
-            : (_a = [...owners].find((owner) => (0, treatyLevel_1.hasTreatyLevel)({ interactionRegistry }, unit.player(), owner, treatyLevel_1.TreatyLevel.Peace) && (0, mayEnterLand_1.default)({ ruleRegistry }, unit, tile, owner))) !== null && _a !== void 0 ? _a : null;
+            // With borders (core-territory), a city's land is what it holds.
+            .filter((city) => !city.destroyed() &&
+            (0, TileOwner_1.heldBy)(city) === null &&
+            city.tiles().includes(tile))
+            .map((city) => city.player())), [owner] = owners;
+        return owners.size === 1 &&
+            owner !== unit.player() &&
+            (0, treatyLevel_1.hasTreatyLevel)({ interactionRegistry }, unit.player(), owner, treatyLevel_1.TreatyLevel.Peace) &&
+            (0, mayEnterLand_1.default)({ ruleRegistry }, unit, tile, owner)
+            ? owner
+            : null;
     }, { pillagingPartnersLand, notPillagingPartnersLand } = (0, partners_1.default)({ unitRegistry }, pillagedPartnerOf);
     // The owner of the city on `to`, for the overruled forms of the actions on a city.
     const cityOwner = (unit, to) => cityRegistry.getByTile(to).player();
