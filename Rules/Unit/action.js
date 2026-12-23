@@ -46,6 +46,7 @@ const SenateIntervenes_1 = require("@civ-clone/base-government-senate/Rules/Sena
 const BuildOnCitySquare_1 = require("../BuildOnCitySquare");
 const senate_1 = require("../../lib/senate");
 const senate_2 = require("@civ-clone/base-government-senate/lib/senate");
+const mayEnterLand_1 = require("@civ-clone/base-diplomacy/lib/mayEnterLand");
 const treatyPartner_1 = require("../../lib/treatyPartner");
 const joinableCity_1 = require("@civ-clone/base-unit-action-join-city/joinableCity");
 const Declarations_1 = require("@civ-clone/library-diplomacy/Declarations");
@@ -172,9 +173,22 @@ const getRules = (cityNameRegistry = CityNameRegistry_1.instance, cityRegistry =
     // A treaty partner's land (#287, `treatyPartner`): v474.05 asks about a move onto it from land, unless the unit's
     //  own units are there already (`CheckPlayerTurn.cs` ~L1662-1705), and about pillaging it.
     const partnerOf = (unit, tile) => (0, treatyPartner_1.default)(unit, tile, interactionRegistry, tileImprovementRegistry, workedTileRegistry), 
+    // Whether `tile` is a partner's land that a rule lets `unit` onto (`MayEnterLand`).
+    isLetIn = (unit, tile) => {
+        const partner = partnerOf(unit, tile);
+        return (partner !== null && (0, mayEnterLand_1.default)({ ruleRegistry }, unit, tile, partner));
+    }, 
     // `onPartnersLand` is the first of their actions' criteria: it's the cheap one that rules most tiles out (most
     //  tiles aren't worked).
-    { movePartner, onPartnersLand, offPartnersLand, pillagingPartnersLand, notPillagingPartnersLand, } = (0, partners_1.default)({ unitRegistry }, partnerOf);
+    { movePartner, onPartnersLand, offPartnersLand } = (0, partners_1.default)({
+        // Our own units on the tile already let another follow them without asking, but not one that was let in: a
+        //  Settlers a rule lets onto a partner's land doesn't bring an army in after it.
+        unitRegistry: {
+            getByTile: (tile) => unitRegistry.getByTile(tile).filter((unit) => !isLetIn(unit, tile)),
+        },
+    }, 
+    // One that a rule lets in breaks no treaty by walking there.
+    (unit, tile) => isLetIn(unit, tile) ? null : partnerOf(unit, tile)), { pillagingPartnersLand, notPillagingPartnersLand } = (0, partners_1.default)({ unitRegistry }, partnerOf);
     // The owner of the city on `to`, for the overruled forms of the actions on a city.
     const cityOwner = (unit, to) => cityRegistry.getByTile(to).player();
     // Every land unit but Diplomats and Caravans can pillage in Civ1, so Settlers (`Terraforms`) can as well as the

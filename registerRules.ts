@@ -148,7 +148,12 @@ export const register = (game: Game): void => {
     ),
     ...expectedMovementCost(),
     ...shortStepChance(),
-    ...impassable(game.interactions, game.tileImprovements, game.workedTiles),
+    ...impassable(
+      game.interactions,
+      game.tileImprovements,
+      game.workedTiles,
+      game.rules
+    ),
     ...halted(game.engine),
     ...lostAtSea(game.engine, game.unitLosses, game.transports),
     ...moved(

@@ -180,6 +180,7 @@ import SenateIntervenes from '@civ-clone/base-government-senate/Rules/SenateInte
 import BuildOnCitySquare from '../BuildOnCitySquare';
 import hasSenate from '../../lib/senate';
 import senateIntervenes from '@civ-clone/base-government-senate/lib/senate';
+import mayEnterLand from '@civ-clone/base-diplomacy/lib/mayEnterLand';
 import treatyPartner from '../../lib/treatyPartner';
 import { joinableCity } from '@civ-clone/base-unit-action-join-city/joinableCity';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
@@ -428,15 +429,33 @@ export const getRules = (
         tileImprovementRegistry,
         workedTileRegistry
       ),
+    // Whether `tile` is a partner's land that a rule lets `unit` onto (`MayEnterLand`).
+    isLetIn = (unit: Unit, tile: Tile): boolean => {
+      const partner = partnerOf(unit, tile);
+
+      return (
+        partner !== null && mayEnterLand({ ruleRegistry }, unit, tile, partner)
+      );
+    },
     // `onPartnersLand` is the first of their actions' criteria: it's the cheap one that rules most tiles out (most
     //  tiles aren't worked).
-    {
-      movePartner,
-      onPartnersLand,
-      offPartnersLand,
-      pillagingPartnersLand,
-      notPillagingPartnersLand,
-    } = partnerCriteria({ unitRegistry }, partnerOf);
+    { movePartner, onPartnersLand, offPartnersLand } = partnerCriteria(
+      {
+        // Our own units on the tile already let another follow them without asking, but not one that was let in: a
+        //  Settlers a rule lets onto a partner's land doesn't bring an army in after it.
+        unitRegistry: {
+          getByTile: (tile: Tile): Unit[] =>
+            unitRegistry.getByTile(tile).filter((unit) => !isLetIn(unit, tile)),
+        } as UnitRegistry,
+      },
+      // One that a rule lets in breaks no treaty by walking there.
+      (unit: Unit, tile: Tile): Player | null =>
+        isLetIn(unit, tile) ? null : partnerOf(unit, tile)
+    ),
+    { pillagingPartnersLand, notPillagingPartnersLand } = partnerCriteria(
+      { unitRegistry },
+      partnerOf
+    );
 
   // The owner of the city on `to`, for the overruled forms of the actions on a city.
   const cityOwner = (unit: Unit, to: Tile): Player =>

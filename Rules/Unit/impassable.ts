@@ -15,32 +15,46 @@ import {
   impassable,
   toPartnersLand,
 } from '@civ-clone/base-unit-lifecycle/lib/impassable';
+import {
+  RuleRegistry,
+  instance as ruleRegistryInstance,
+} from '@civ-clone/core-rule/RuleRegistry';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
 import Impassable from '@civ-clone/core-world-path/Rules/Impassable';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import mayEnterLand from '@civ-clone/base-diplomacy/lib/mayEnterLand';
 import treatyPartner from '../../lib/treatyPartner';
 
 export const getRules: (
   interactionRegistry?: InteractionRegistry,
   tileImprovementRegistry?: TileImprovementRegistry,
-  workedTileRegistry?: WorkedTileRegistry
+  workedTileRegistry?: WorkedTileRegistry,
+  ruleRegistry?: RuleRegistry
 ) => Impassable[] = (
   interactionRegistry: InteractionRegistry = interactionRegistryInstance,
   tileImprovementRegistry: TileImprovementRegistry = tileImprovementRegistryInstance,
-  workedTileRegistry: WorkedTileRegistry = workedTileRegistryInstance
+  workedTileRegistry: WorkedTileRegistry = workedTileRegistryInstance,
+  ruleRegistry: RuleRegistry = ruleRegistryInstance
 ): Impassable[] => {
   // Whose land `tile` is, among `unit`'s treaty partners (`treatyPartner`, the Civ1 territory model), or `null`.
-  const partnerOf = (unit: Unit, tile: Tile): Player | null =>
-    treatyPartner(
+  //  Not one a rule lets it onto the land of (`MayEnterLand`).
+  const partnerOf = (unit: Unit, tile: Tile): Player | null => {
+    const partner = treatyPartner(
       unit,
       tile,
       interactionRegistry,
       tileImprovementRegistry,
       workedTileRegistry
     );
+
+    return partner !== null &&
+      mayEnterLand({ ruleRegistry }, unit, tile, partner)
+      ? null
+      : partner;
+  };
 
   return [
     new Impassable(

@@ -30,6 +30,7 @@ import { Grassland } from '@civ-clone/civ1-world/Terrains';
 import Impassable from '@civ-clone/core-world-path/Rules/Impassable';
 import InteractionRegistry from '@civ-clone/core-diplomacy/InteractionRegistry';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
+import MayEnterLand from '@civ-clone/base-diplomacy/Rules/MayEnterLand';
 import Player from '@civ-clone/core-player/Player';
 import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
 import PlayerGovernmentRegistry from '@civ-clone/core-government/PlayerGovernmentRegistry';
@@ -178,7 +179,8 @@ describe('treaties', (): void => {
       ...impassable(
         interactionRegistry,
         tileImprovementRegistry,
-        workedTileRegistry
+        workedTileRegistry,
+        ruleRegistry
       )
     );
 
@@ -269,6 +271,42 @@ describe('treaties', (): void => {
         expect(actionsOf(unit)).not.to.include('AbortMove');
       })
     );
+
+    it('should let in without asking a unit a rule lets in, but not pillage', (): void => {
+      const asked: unknown[][] = [];
+
+      ruleRegistry.register(
+        new MayEnterLand(
+          new Effect((...args: unknown[]): boolean => {
+            asked.push(args);
+
+            return args[0] instanceof Settlers;
+          })
+        )
+      );
+
+      const settlers = addUnit(Settlers);
+
+      expect(actionsOf(settlers)).to.deep.equal(['Move']);
+      expect(asked[0]).to.deep.equal([settlers, land, partner]);
+      expect(actionsOf(addUnit(Warrior))).to.include('SneakMove');
+      expect(
+        [Settlers, Warrior].map((UnitType) =>
+          ruleRegistry
+            .process(Impassable, addUnit(UnitType), land, beside)
+            .some((answer) => answer)
+        )
+      ).to.deep.equal([false, true]);
+
+      settlers.setTile(land);
+      unitRegistry.register(settlers);
+
+      // It doesn't bring soldiers in after it, but another Settlers may join it.
+      expect(actionsOf(addUnit(Warrior))).to.include('SneakMove');
+      expect(actionsOf(addUnit(Settlers))).to.deep.equal(['Move']);
+      expect(actionsOf(settlers)).to.include('SneakPillage');
+      expect(actionsOf(settlers)).not.to.include('Pillage');
+    });
 
     it('should not ask with one of our own units there already', (): void => {
       const unit = addUnit(Warrior);
