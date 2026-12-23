@@ -299,7 +299,11 @@ describe('treaties', (): void => {
       ).to.deep.equal([false, true]);
 
       settlers.setTile(land);
+      unitRegistry.register(settlers);
 
+      // It doesn't bring soldiers in after it, but another Settlers may join it.
+      expect(actionsOf(addUnit(Warrior))).to.include('SneakMove');
+      expect(actionsOf(addUnit(Settlers))).to.deep.equal(['Move']);
       expect(actionsOf(settlers)).to.include('SneakPillage');
       expect(actionsOf(settlers)).not.to.include('Pillage');
     });

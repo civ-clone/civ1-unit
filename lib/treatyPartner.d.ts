@@ -5,16 +5,6 @@ import { TileImprovementRegistry } from '@civ-clone/core-tile-improvement/TileIm
 import Unit from '@civ-clone/core-unit/Unit';
 import { WorkedTileRegistry } from '@civ-clone/core-city/WorkedTileRegistry';
 /**
- * Whose land `tile` is, or `null`: whoever holds it, in a game with borders (core-territory, the Culture add-on), and
- * otherwise whoever's city is working it, while it's improved (irrigation, a mine, a road or a railroad).
- */
-export declare const landOwner: (
-  tile: Tile,
-  tileImprovementRegistry: TileImprovementRegistry,
-  workedTileRegistry: WorkedTileRegistry,
-  holderOf?: (tile: Tile) => Player | null
-) => Player | null;
-/**
  * The player `unit` has a peace treaty with whose land `tile` is, or `null`:
  * an improved tile (irrigation, a mine, a road or a railroad) one of that
  * player's cities is working, and a land unit that isn't a `NonCombatant` (a
