@@ -4,7 +4,7 @@ import {
   isNeighbouringTile,
 } from '@civ-clone/core-unit/Rules/Action';
 import { Land as LandUnit, NavalTransport } from '../../Types';
-import { holderOf } from '@civ-clone/core-territory/TileOwner';
+import { heldBy, holderOf } from '@civ-clone/core-territory/TileOwner';
 import {
   AbortMove,
   Activate,
@@ -180,6 +180,12 @@ import SenateIntervenes from '@civ-clone/base-government-senate/Rules/SenateInte
 import BuildOnCitySquare from '../BuildOnCitySquare';
 import hasSenate from '../../lib/senate';
 import senateIntervenes from '@civ-clone/base-government-senate/lib/senate';
+import MayEnterLand from '@civ-clone/base-diplomacy/Rules/MayEnterLand';
+import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
+import {
+  TreatyLevel,
+  hasTreatyLevel,
+} from '@civ-clone/base-diplomacy/lib/treatyLevel';
 import mayEnterLand from '@civ-clone/base-diplomacy/lib/mayEnterLand';
 import treatyPartner from '../../lib/treatyPartner';
 import { joinableCity } from '@civ-clone/base-unit-action-join-city/joinableCity';
@@ -452,9 +458,50 @@ export const getRules = (
       (unit: Unit, tile: Tile): Player | null =>
         isLetIn(unit, tile) ? null : partnerOf(unit, tile)
     ),
+    // Whose land pillaging `tile` damages. A city stops working a tile as another player's unit gets there, so one that
+    //  was let in (`MayEnterLand`), its peace unbroken, would pillage it as nobody's: it's still the land of whoever
+    //  let it in, where one of their cities could work it and no one else's could.
+    pillagedPartnerOf = (unit: Unit, tile: Tile): Player | null => {
+      const partner = partnerOf(unit, tile);
+
+      if (
+        partner !== null ||
+        holderOf(tile) !== null ||
+        unit.hasTrait(NonCombatant) ||
+        workedTileRegistry.getByTile(tile) !== null ||
+        ruleRegistry.get(MayEnterLand).length === 0
+      ) {
+        return partner;
+      }
+
+      const owners = new Set(
+          cityRegistry
+            // With borders (core-territory), a city's land is what it holds.
+            .filter(
+              (city: City): boolean =>
+                !city.destroyed() &&
+                heldBy(city) === null &&
+                city.tiles().includes(tile)
+            )
+            .map((city: City): Player => city.player())
+        ),
+        [owner] = owners;
+
+      return owners.size === 1 &&
+        owner !== unit.player() &&
+        hasTreatyLevel(
+          { interactionRegistry },
+          unit.player(),
+          owner,
+          TreatyLevel.Peace
+        ) &&
+        mayEnterLand({ ruleRegistry }, unit, tile, owner)
+        ? owner
+        : null;
+    },
     { pillagingPartnersLand, notPillagingPartnersLand } = partnerCriteria(
       { unitRegistry },
-      partnerOf
+      pillagedPartnerOf
     );
 
   // The owner of the city on `to`, for the overruled forms of the actions on a city.
@@ -1077,7 +1124,7 @@ export const getRules = (
             from,
             to,
             unit,
-            partnerOf(unit, to)!,
+            pillagedPartnerOf(unit, to)!,
             ruleRegistry,
             tileImprovementRegistry,
             turn
@@ -1088,7 +1135,7 @@ export const getRules = (
               from,
               to,
               unit,
-              partnerOf(unit, to)!,
+              pillagedPartnerOf(unit, to)!,
               ruleRegistry,
               tileImprovementRegistry,
               turn

@@ -38,6 +38,7 @@ import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Tile from '@civ-clone/core-world/Tile';
 import TileImprovementRegistry from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import Unit from '@civ-clone/core-unit/Unit';
+import Tileset from '@civ-clone/core-world/Tileset';
 import UnitAction from '@civ-clone/core-unit/Action';
 import UnitImprovementRegistry from '@civ-clone/core-unit-improvement/UnitImprovementRegistry';
 import UnitRegistry from '@civ-clone/core-unit/UnitRegistry';
@@ -306,6 +307,44 @@ describe('treaties', (): void => {
       expect(actionsOf(addUnit(Settlers))).to.deep.equal(['Move']);
       expect(actionsOf(settlers)).to.include('SneakPillage');
       expect(actionsOf(settlers)).not.to.include('Pillage');
+
+      // Nor once the city has stopped working the tile, as it does with them there.
+      workedTileRegistry.unregisterByTile(land);
+      city.tiles = () => Tileset.from(land);
+      expect(actionsOf(settlers)).to.include('SneakPillage');
+      expect(actionsOf(settlers)).not.to.include('Pillage');
+      expect(find(settlers, land, SneakPillage).enemy()).to.equal(partner);
+
+      // But not where someone else's city could work it too, until that's destroyed.
+      const other = new City(
+        new Player(ruleRegistry),
+        world.get(8, 5),
+        '',
+        ruleRegistry
+      );
+
+      other.tiles = () => Tileset.from(land);
+      cityRegistry.register(other);
+      expect(actionsOf(settlers)).to.include('Pillage');
+      other.destroyed = () => true;
+      expect(actionsOf(settlers)).to.include('SneakPillage');
+
+      // Nor, with borders, outside those of their city.
+      const owners = new TileOwnerRegistry();
+
+      owners.claim(city.tile(), city);
+      expect(actionsOf(settlers)).to.include('Pillage');
+      expect(actionsOf(settlers)).not.to.include('SneakPillage');
+      owners.claim(land, city);
+      expect(actionsOf(settlers)).to.include('SneakPillage');
+      owners.release(land);
+      owners.release(city.tile());
+
+      // One it doesn't let in finds it as it always was: nobody's.
+      const warrior = addUnit(Warrior, player, land);
+
+      expect(actionsOf(warrior)).to.include('Pillage');
+      expect(actionsOf(warrior)).not.to.include('SneakPillage');
     });
 
     it('should not ask with one of our own units there already', (): void => {
