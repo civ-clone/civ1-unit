@@ -632,8 +632,10 @@ describe('unit actions', function (): void {
     //  `CanFoundCity` rules last (base-unit-action-rules 0.1.8, civ-clone/web-renderer#1973), in the cells where its
     //  earlier criteria hold. 108812 since core-unit 0.1.36 matches a unit type's yield rules by its prototype once,
     //  not by asking their criteria on every call. 112380 since a landing on what a treaty partner holds is asked about:
-    //  disembark asks whose land it is last, and its sneak and abort forms what it asks.
-    expect(count).to.equal(112380);
+    //  disembark asks whose land it is last, and its sneak and abort forms what it asks. 112412 since each terrain job
+    //  asks whether a `CanImprove` rule refuses it, straight after its `Available` criterion (base-unit-action-rules
+    //  0.1.13), in the cells where that holds.
+    expect(count).to.equal(112412);
   });
 });
 
