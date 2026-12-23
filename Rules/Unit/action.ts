@@ -180,6 +180,7 @@ import SenateIntervenes from '@civ-clone/base-government-senate/Rules/SenateInte
 import BuildOnCitySquare from '../BuildOnCitySquare';
 import hasSenate from '../../lib/senate';
 import senateIntervenes from '@civ-clone/base-government-senate/lib/senate';
+import mayEnterLand from '@civ-clone/base-diplomacy/lib/mayEnterLand';
 import treatyPartner from '../../lib/treatyPartner';
 import { joinableCity } from '@civ-clone/base-unit-action-join-city/joinableCity';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
@@ -430,13 +431,22 @@ export const getRules = (
       ),
     // `onPartnersLand` is the first of their actions' criteria: it's the cheap one that rules most tiles out (most
     //  tiles aren't worked).
-    {
-      movePartner,
-      onPartnersLand,
-      offPartnersLand,
-      pillagingPartnersLand,
-      notPillagingPartnersLand,
-    } = partnerCriteria({ unitRegistry }, partnerOf);
+    { movePartner, onPartnersLand, offPartnersLand } = partnerCriteria(
+      { unitRegistry },
+      // One that a rule lets in (`MayEnterLand`) breaks no treaty by walking there.
+      (unit: Unit, tile: Tile): Player | null => {
+        const partner = partnerOf(unit, tile);
+
+        return partner !== null &&
+          mayEnterLand({ ruleRegistry }, unit, tile, partner)
+          ? null
+          : partner;
+      }
+    ),
+    { pillagingPartnersLand, notPillagingPartnersLand } = partnerCriteria(
+      { unitRegistry },
+      partnerOf
+    );
 
   // The owner of the city on `to`, for the overruled forms of the actions on a city.
   const cityOwner = (unit: Unit, to: Tile): Player =>

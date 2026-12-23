@@ -21,6 +21,38 @@ import { WorkedTileRegistry } from '@civ-clone/core-city/WorkedTileRegistry';
 import { holderOf as territoryHolderOf } from '@civ-clone/core-territory/TileOwner';
 
 /**
+ * Whose land `tile` is, or `null`: whoever holds it, in a game with borders (core-territory, the Culture add-on), and
+ * otherwise whoever's city is working it, while it's improved (irrigation, a mine, a road or a railroad).
+ */
+export const landOwner = (
+  tile: Tile,
+  tileImprovementRegistry: TileImprovementRegistry,
+  workedTileRegistry: WorkedTileRegistry,
+  holderOf: (tile: Tile) => Player | null = territoryHolderOf
+): Player | null => {
+  const holder = holderOf(tile);
+
+  if (holder !== null) {
+    return holder;
+  }
+
+  // First, as most tiles aren't worked.
+  const workedTile = workedTileRegistry.getByTile(tile);
+
+  return workedTile !== null &&
+    tileImprovementRegistry
+      .getByTile(tile)
+      .some((improvement: TileImprovement): boolean =>
+        [Irrigation, Mine, Railroad, Road].some(
+          (Improvement: typeof TileImprovement): boolean =>
+            improvement instanceof Improvement
+        )
+      )
+    ? workedTile.city().player()
+    : null;
+};
+
+/**
  * The player `unit` has a peace treaty with whose land `tile` is, or `null`:
  * an improved tile (irrigation, a mine, a road or a railroad) one of that
  * player's cities is working, and a land unit that isn't a `NonCombatant` (a
@@ -48,44 +80,28 @@ export const treatyPartner = (
     return null;
   }
 
-  const holder = holderOf(tile);
-
   // Without borders, a ship trespasses on nobody's.
-  if (holder === null && !onLand) {
+  if (!onLand && holderOf(tile) === null) {
     return null;
   }
 
-  const workedTile =
-    holder === null ? workedTileRegistry.getByTile(tile) : null;
+  const partner = landOwner(
+    tile,
+    tileImprovementRegistry,
+    workedTileRegistry,
+    holderOf
+  );
 
-  if (holder === null && workedTile === null) {
-    return null;
-  }
-
-  const partner = holder ?? workedTile!.city().player();
-
-  if (
-    partner === unit.player() ||
-    !hasTreatyLevel(
+  return partner !== null &&
+    partner !== unit.player() &&
+    hasTreatyLevel(
       { interactionRegistry },
       unit.player(),
       partner,
       TreatyLevel.Peace
-    ) ||
-    (holder === null &&
-      !tileImprovementRegistry
-        .getByTile(tile)
-        .some((improvement: TileImprovement): boolean =>
-          [Irrigation, Mine, Railroad, Road].some(
-            (Improvement: typeof TileImprovement): boolean =>
-              improvement instanceof Improvement
-          )
-        ))
-  ) {
-    return null;
-  }
-
-  return partner;
+    )
+    ? partner
+    : null;
 };
 
 export default treatyPartner;
