@@ -30,19 +30,22 @@ describe('treatyPartner', (): void => {
         worked = true,
         atPeace = true,
       } = {}
-    ): Player | null =>
-      treatyPartner(
+    ): Player | null => {
+      const declared = () =>
+        atPeace
+          ? [
+              Object.assign(Object.create(Peace.prototype), {
+                active: (): boolean => true,
+              }),
+            ]
+          : [];
+
+      return treatyPartner(
         soldier,
         tile,
         {
-          getByPlayers: () =>
-            atPeace
-              ? [
-                  Object.assign(Object.create(Peace.prototype), {
-                    active: (): boolean => true,
-                  }),
-                ]
-              : [],
+          getByPlayers: declared,
+          getDeclarationsByPlayers: declared,
         } as unknown as InteractionRegistry,
         {
           getByTile: () => (improved ? [Object.create(Road.prototype)] : []),
@@ -53,6 +56,7 @@ describe('treatyPartner', (): void => {
         } as unknown as WorkedTileRegistry,
         (tile: Tile): Player | null => (tile === held ? holder : null)
       );
+    };
 
   it("is the worker's, where the square is worked and improved and nobody holds it, as before", (): void => {
     expect(partnerOf(free, { improved: true })).to.equal(worker);
